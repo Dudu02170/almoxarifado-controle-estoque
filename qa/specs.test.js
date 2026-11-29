@@ -219,3 +219,52 @@ scenario('periodo invertido informa erro e recupera a consulta apos corrigir',as
  await period(p,'','');assert.equal((await rows(p,'#histTable')).length,6);
  assert.deepEqual(await filterState(p),before,'corrigir período não modifica dados ou gravações');
 });
+
+async function cadastro(p,nome='Cadastro validacao QA'){
+ await login(p);await nav(p,'cadastro');
+ await p.fill('#cNome',nome);await p.select('#cCat','Papelaria');
+}
+async function cadastroState(p){
+ return p.driver.executeScript(`return {
+  ...{saved:window.__qaData(),items:window.items,hist:window.hist,writes:window.__qaWrites.length},
+  fields:['cNome','cCat','cQtd','cMin'].map(id=>document.getElementById(id).value)
+ }`);
+}
+scenario('cadastro rejeita quantidades e minimos negativos sem alterar dados ou formulario',async p=>{
+ await cadastro(p);
+ for(const [qtd,min,message] of [['-2','1',/quantidade inicial valida/],['4','-3',/estoque minimo valido/]]){
+  await p.fill('#cQtd',qtd);await p.fill('#cMin',min);
+  const before=await cadastroState(p);
+  await p.click('button[onclick="addItem()"]');await p.alert(message);
+  assert.deepEqual(await cadastroState(p),before,'rejeicao preserva formulario, saldos, historico e gravacoes');
+ }
+});
+scenario('cadastro rejeita campos numericos vazios ou incompletos e permite corrigir',async p=>{
+ await cadastro(p);
+ for(const [field,value,message] of [['#cQtd','',/quantidade inicial valida/],['#cMin','',/estoque minimo valido/],
+  ['#cQtd','e',/quantidade inicial valida/],['#cMin','e',/estoque minimo valido/]]){
+  await p.fill('#cQtd','4');await p.fill('#cMin','1');await p.fill(field,value);
+  const before=await cadastroState(p);
+  await p.click('button[onclick="addItem()"]');await p.alert(message);
+  assert.deepEqual(await cadastroState(p),before);
+ }
+ await p.fill('#cQtd','4');await p.fill('#cMin','1');
+ await p.click('button[onclick="addItem()"]');await p.waitText('#cadTable','Cadastro validacao QA');
+ assert.equal(await p.driver.executeScript('return window.__qaWrites.length'),1);
+});
+scenario('cadastro aceita zero e fracionarios preservando itens e historico anteriores',async p=>{
+ await cadastro(p,'Zero cadastro QA');const before=await filterState(p);
+ for(const [nome,qtd,min] of [['Zero cadastro QA','0','0'],['Fracionario cadastro QA','0.25','0.5']]){
+  await p.fill('#cNome',nome);await p.fill('#cQtd',qtd);await p.fill('#cMin',min);
+  await p.click('button[onclick="addItem()"]');await p.waitText('#cadTable',nome);
+ }
+ const after=await filterState(p);
+ assert.deepEqual(after.saved.items.slice(0,3),before.saved.items);
+ assert.deepEqual(after.saved.items.slice(3),[
+  {nome:'Zero cadastro QA',cat:'Papelaria',qtd:0,min:0},
+  {nome:'Fracionario cadastro QA',cat:'Papelaria',qtd:0.25,min:0.5}
+ ]);
+ assert.deepEqual(after.saved.hist,before.saved.hist);
+ assert.deepEqual(after.saved.extraCats,before.saved.extraCats);assert.equal(after.writes,2);
+ await kpis(p,['5','1','2','2']);
+});

@@ -25,3 +25,11 @@ A versão anterior só permitia nome e tipo. A entrega acrescenta De/Até com li
 Datas armazenadas continuam em DD/MM/AAAA. A comparação converte somente valores válidos para ISO, sem mudar o armazenamento ou ordenar novamente o histórico. Quando há limite de data, registros sem data reconhecível ficam fora do resultado; sem limites, continuam visíveis. Não há migração nem exclusão de registros.
 
 Validação local: sintaxe e diff --check aprovados; a função real de conversão passou em verificações de virada de ano, ano bissexto, datas impossíveis e valores ausentes. Validação Selenium final e evidências devem ser conferidas no PR #2. A suíte tem 16 casos, incluindo as três novas regressões do período com fixture declarada em qa/sandbox.js.
+
+## QA-EST-002 — Cadastro aceita saldo/mínimo negativos e campo numérico vazio
+
+Reconfirmado em `261c840`: executar o handler real de cadastro com quantidade -2 ou mínimo -3 adiciona o item; campo vazio vira zero por `parseFloat(...)||0`. O atributo HTML `min=0` não bloqueia o botão fora de um formulário validado.
+
+Correção: converter o valor completo com `Number`, exigir campo preenchido, finito e não negativo antes de alterar dados ou limpar os campos. Zero explícito e frações continuam aceitos; controles usam `step=any`. Não migra nem modifica registros anteriores.
+
+Aceitação: negativos, vazios e entrada numérica incompleta não gravam, não alteram itens/histórico e preservam o formulário; corrigir permite cadastrar uma vez. Zero e frações preservam os itens anteriores e atualizam os KPIs. Três regressões Selenium novas, mantendo os 16 cenários anteriores. Validação remota e logs devem ser conferidos no PR #2. O adaptador em memória não valida Firestore real, regras ou concorrência.
