@@ -33,3 +33,13 @@ Reconfirmado em `261c840`: executar o handler real de cadastro com quantidade -2
 Correção: converter o valor completo com `Number`, exigir campo preenchido, finito e não negativo antes de alterar dados ou limpar os campos. Zero explícito e frações continuam aceitos; controles usam `step=any`. Não migra nem modifica registros anteriores.
 
 Aceitação: negativos, vazios e entrada numérica incompleta não gravam, não alteram itens/histórico e preservam o formulário; corrigir permite cadastrar uma vez. Zero e frações preservam os itens anteriores e atualizam os KPIs. Três regressões Selenium novas, mantendo os 16 cenários anteriores. Validação remota e logs devem ser conferidos no PR #2. O adaptador em memória não valida Firestore real, regras ou concorrência.
+
+## QA-EST-003 — Cadastro limpa rascunho e publica item em memória após falha de escrita
+
+Reconfirmado em `bec67fe`: addItem acrescenta em window.items e limpa campos antes de saveData, que captura rejeição sem informar sucesso ao chamador. A execução do handler real com adaptador de falha reproduziu item apenas em memória e rascunho perdido; não é Firebase real.
+
+Correção: cadastro prepara uma lista candidata e só publica em window.items/limpa campos após confirmação de saveData. Falha mantém formulário, saldos, histórico, categorias e persistência anteriores; informa falha e libera retry. saveData retorna booleano e libera isSaving em finally. Durante envio, campos/botão mostram Adicionando... e ficam bloqueados. As quatro ações de escrita recusam chamadas locais enquanto há envio, evitando repetição/interferência durante a confirmação.
+
+Aceitação: rejeição preserva estado/rascunho e retry inclui exatamente uma vez. Espera mantém memória/persistência anteriores e bloqueia cadastro/categoria/remoção locais; confirmação acrescenta só o candidato e reabilita controles. Dois cenários Selenium novos, total 21, com os 19 anteriores ativos. O adaptador QA ganhou hooks explícitos de espera/rejeição antes de publicar a escrita; não executa Firestore, regras, eventos otimistas, concorrência entre clientes ou durabilidade reais.
+
+Sintaxe e reprodução isolada do handler aprovadas; resultado integral/logs no PR #2/Actions. Entrega limitada ao cadastro e bloqueio local durante gravação; avaliar separadamente tratamento de falha das movimentações/remoções, que mantêm seus fluxos anteriores. Sem backend Java, esquema/migração, dependência nova, e-mail ou dados reais. Mesma branch fix/filtros-estoque-historico dependente do PR #1 aberto. Executar cd qa && npm install && npm test.

@@ -579,26 +579,28 @@ function setSyncStatus(status){
   const lbl=document.getElementById('syncLabel');
   if(!dot)return;
   dot.className='sync-dot'+(status==='ok'?' ok':status==='saving'?' saving':'');
-  lbl.textContent=status==='ok'?'sincronizado':status==='saving'?'salvando...':'conectando';
+  lbl.textContent=status==='ok'?'sincronizado':status==='saving'?'salvando...':status==='error'?'falha ao salvar':'conectando';
 }
 
 // ── Firestore: salvar ─────────────────────────────────────
-async function saveData(){
+async function saveData(nextState){
   setSyncStatus('saving');
   isSaving=true;
   try{
     await setDoc(doc(db,DATA_DOC),{
-      items: window.items,
-      hist:  window.hist,
-      extraCats: window.extraCats,
+      ...(nextState||{items:window.items,hist:window.hist,extraCats:window.extraCats}),
       updatedAt: new Date().toISOString()
     });
     setSyncStatus('ok');
+    return true;
   }catch(e){
+    setSyncStatus('error');
     console.error('Erro ao salvar:',e);
     alert('Erro ao salvar dados. Verifique sua conexao.');
+    return false;
+  }finally{
+    isSaving=false;
   }
-  isSaving=false;
 }
 
 // ── Firestore: listener em tempo real ────────────────────
@@ -868,6 +870,7 @@ function renderCad(){
 
 // ── Actions (exposed to window) ───────────────────────────
 window.addItem=async function(){
+  if(isSaving)return;
   const nome=document.getElementById('cNome').value.trim();
   const cat=document.getElementById('cCat').value;
   const qtdInput=document.getElementById('cQtd').value.trim();
@@ -879,14 +882,25 @@ window.addItem=async function(){
   if(!qtdInput||!Number.isFinite(qtd)||qtd<0){alert('Informe uma quantidade inicial valida, maior ou igual a zero.');return;}
   if(!minInput||!Number.isFinite(min)||min<0){alert('Informe um estoque minimo valido, maior ou igual a zero.');return;}
   if(window.items.find(i=>i.nome.toLowerCase()===nome.toLowerCase())){alert('Produto ja cadastrado com esse nome.');return;}
-  window.items.push({nome,cat,qtd,min});
-  document.getElementById('cNome').value='';
-  document.getElementById('cQtd').value='0';
-  document.getElementById('cMin').value='1';
-  await saveData();renderAll();
+  const nextItems=window.items.concat({nome,cat,qtd,min});
+  const button=document.querySelector('button[onclick="addItem()"]');
+  const controls=Array.from(button.closest('.form-inline').querySelectorAll('input,select,button')).map(el=>({el,disabled:el.disabled}));
+  const label=button.textContent;
+  controls.forEach(({el})=>el.disabled=true);button.textContent='Adicionando...';
+  try{
+    if(!await saveData({items:nextItems,hist:window.hist,extraCats:window.extraCats}))return;
+    window.items=nextItems;
+    document.getElementById('cNome').value='';
+    document.getElementById('cQtd').value='0';
+    document.getElementById('cMin').value='1';
+    renderAll();
+  }finally{
+    controls.forEach(({el,disabled})=>el.disabled=disabled);button.textContent=label;
+  }
 };
 
 window.addCat=async function(){
+  if(isSaving)return;
   const nova=document.getElementById('cCatNova').value.trim();
   if(!nova){alert('Digite o nome da categoria.');return;}
   if(allCats().includes(nova)){alert('Categoria ja existe.');return;}
@@ -896,6 +910,7 @@ window.addCat=async function(){
 };
 
 window.removeItem=async function(idx){
+  if(isSaving)return;
   if(!confirm(`Remover "${window.items[idx].nome}"?\nEssa acao nao pode ser desfeita.`))return;
   window.items.splice(idx,1);await saveData();renderAll();
 };
@@ -923,6 +938,7 @@ window.setTipo=function(t){
   document.getElementById('btnSaida').className='tipo-btn'+(t==='saida'?' on-saida':'');
 };
 window.confirmarMov=async function(){
+  if(isSaving)return;
   const nome=document.getElementById('mItem').value;
   const qtd=parseFloat(document.getElementById('mQtd').value)||0;
   const motivo=document.getElementById('mMotivo').value.trim()||'—';

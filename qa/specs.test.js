@@ -268,3 +268,36 @@ scenario('cadastro aceita zero e fracionarios preservando itens e historico ante
  assert.deepEqual(after.saved.extraCats,before.saved.extraCats);assert.equal(after.writes,2);
  await kpis(p,['5','1','2','2']);
 });
+
+scenario('cadastro com falha conserva rascunho e dados e permite repetir uma unica inclusao',async p=>{
+ await cadastro(p,'Rascunho persistencia QA');await p.fill('#cQtd','4');await p.fill('#cMin','1');
+ const before=await cadastroState(p);await p.driver.executeScript('window.__qaFailNextWrite=true');
+ await p.click('button[onclick="addItem()"]');await p.alert(/Erro ao salvar dados/);
+ assert.deepEqual(await cadastroState(p),before);
+ await p.waitText('#syncLabel','falha ao salvar');assert.equal(await (await p.element('#cNome')).isEnabled(),true);
+ assert.equal(await (await p.element('button[onclick="addItem()"]')).isEnabled(),true);
+ await p.click('button[onclick="addItem()"]');await p.waitText('#cadTable','Rascunho persistencia QA');
+ const after=await cadastroState(p);assert.equal(after.writes,1);assert.equal(after.saved.items.length,4);
+ assert.deepEqual(after.saved.items.slice(0,3),before.saved.items);assert.deepEqual(after.saved.hist,before.saved.hist);
+ assert.deepEqual(after.saved.extraCats,before.saved.extraCats);
+ assert.deepEqual(after.saved.items[3],{nome:'Rascunho persistencia QA',cat:'Papelaria',qtd:4,min:1});
+ assert.deepEqual(after.items,after.saved.items);assert.equal(after.fields[0],'');await p.waitText('#syncLabel','sincronizado');
+});
+scenario('cadastro pendente bloqueia repeticao e outras alteracoes locais ate confirmar',async p=>{
+ await cadastro(p,'Inclusao em espera QA');await p.fill('#cQtd','4');await p.fill('#cMin','1');
+ const before=await cadastroState(p);await p.driver.executeScript('window.__qaHoldNextWrite=true');
+ await p.click('button[onclick="addItem()"]');await p.waitText('button[onclick="addItem()"]','Adicionando...');
+ for(const id of ['cNome','cCat','cQtd','cMin'])assert.equal(await (await p.element('#'+id)).isEnabled(),false);
+ assert.equal(await (await p.element('button[onclick="addItem()"]')).isEnabled(),false);
+ assert.deepEqual(await cadastroState(p),before,'antes da confirmacao nao publica item na memoria nem no armazenamento');
+ await p.fill('#cCatNova','Categoria bloqueada QA');await p.click('button[onclick="addCat()"]');
+ await nav(p,'estoque');await p.click('button[onclick="window.removeItem(0)"]');
+ assert.equal(await p.driver.executeScript('return window.__qaWrites.length'),0);
+ assert.deepEqual(await p.driver.executeScript('return window.extraCats'),[]);
+ await p.driver.executeScript('window.__qaReleaseWrite()');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items.length===4'),10000);
+ await nav(p,'cadastro');await p.waitText('#cadTable','Inclusao em espera QA');
+ const after=await cadastroState(p);assert.equal(after.writes,1);assert.deepEqual(after.saved.items.slice(0,3),before.saved.items);
+ assert.deepEqual(after.saved.extraCats,before.saved.extraCats);assert.deepEqual(after.saved.hist,before.saved.hist);
+ assert.equal(await (await p.element('#cNome')).isEnabled(),true);
+});
