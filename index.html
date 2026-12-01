@@ -916,6 +916,7 @@ window.removeItem=async function(idx){
 };
 
 window.openMov=function(){
+  if(isSaving)return;
   populateCatFilters();
   document.getElementById('mQtd').value=1;
   document.getElementById('mMotivo').value='';
@@ -931,8 +932,9 @@ function updateSaldoInfo(){
   if(item)el.textContent=`Saldo atual: ${+item.qtd.toFixed(1)} unidades`;
   else el.textContent='';
 }
-window.closeModal=function(){document.getElementById('modalOverlay').style.display='none';};
+window.closeModal=function(){if(isSaving)return;document.getElementById('modalOverlay').style.display='none';};
 window.setTipo=function(t){
+  if(isSaving)return;
   movTipo=t;
   document.getElementById('btnEntrada').className='tipo-btn'+(t==='entrada'?' on-entrada':'');
   document.getElementById('btnSaida').className='tipo-btn'+(t==='saida'?' on-saida':'');
@@ -947,9 +949,18 @@ window.confirmarMov=async function(){
   const item=window.items.find(i=>i.nome===nome);
   if(!item)return;
   if(movTipo==='saida'&&item.qtd<qtd){alert(`Estoque insuficiente!\nDisponivel: ${item.qtd}\nSolicitado: ${qtd}`);return;}
-  item.qtd=+(item.qtd+(movTipo==='entrada'?qtd:-qtd)).toFixed(2);
-  window.hist.unshift({tipo:movTipo,nome,cat:item.cat,qtd,motivo,data:today()});
-  await saveData();window.closeModal();renderAll();
+  const nextItems=window.items.map(i=>i===item?{...i,qtd:+(i.qtd+(movTipo==='entrada'?qtd:-qtd)).toFixed(2)}:i);
+  const nextHist=[{tipo:movTipo,nome,cat:item.cat,qtd,motivo,data:today()},...window.hist];
+  const controls=document.querySelectorAll('#modalOverlay input,#modalOverlay select,#modalOverlay button');
+  const button=document.querySelector('button[onclick="confirmarMov()"]');
+  controls.forEach(control=>control.disabled=true);button.textContent='Gravando...';
+  try{
+    if(!await saveData({items:nextItems,hist:nextHist,extraCats:window.extraCats}))return;
+    window.items=nextItems;window.hist=nextHist;
+    window.closeModal();renderAll();
+  }finally{
+    controls.forEach(control=>control.disabled=false);button.textContent='Confirmar';
+  }
 };
 
 window.nav=function(page,el){

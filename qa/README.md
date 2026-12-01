@@ -19,3 +19,6 @@ Três novas regressões usam `/?qaHistory=dates`, com seis movimentações fict�
 As verificações cobrem bordas inclusivas, mesmo dia, limites independentes, virada de mês/ano, combinação com nome/tipo, resultado vazio, período invertido, recuperação e ausência de gravações ou alterações de saldo/histórico.
 
 QA-EST-003: dois cenários novos (21 no total) validam cadastro rejeitado com rascunho/estado intactos, retry único e envio em espera bloqueando alterações locais. Hooks explícitos __qaFailNextWrite/__qaHoldNextWrite do adaptador atuam antes da publicação. São falhas/esperas simuladas em memória, sem validação do SDK, regras ou concorrência do Firestore real. Critérios em KNOWN_ISSUES.md.
+
+## Falha na movimentação
+Total vigente: 24 Selenium (21 anteriores + três). Entradas/saídas rejeitadas preservam saldo/histórico/formulário; retry publica exatamente um movimento. Espera bloqueia controles e handlers públicos locais sem publicar estado antes da confirmação; sucesso fecha o modal e libera nova abertura. Usa os hooks de falha/espera existentes, sem alterar adaptador ou asserções anteriores. Firestore em memória, sem integração real; critérios e limites em KNOWN_ISSUES.md (QA-EST-004). JUnit/resultado no Actions/PR #2.

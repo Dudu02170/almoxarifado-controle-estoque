@@ -301,3 +301,49 @@ scenario('cadastro pendente bloqueia repeticao e outras alteracoes locais ate co
  assert.deepEqual(after.saved.extraCats,before.saved.extraCats);assert.deepEqual(after.saved.hist,before.saved.hist);
  assert.equal(await (await p.element('#cNome')).isEnabled(),true);
 });
+
+async function movementDraft(p,type,quantity){
+ await p.click('button[onclick="openMov()"]');await p.select('#mItem','Produto QA');
+ await p.fill('#mQtd',quantity);await p.fill('#mMotivo','Rascunho movimentacao QA');
+ if(type==='saida')await p.click('#btnSaida');
+}
+async function movementState(p){
+ return p.driver.executeScript(`return {saved:window.__qaData(),items:window.items,hist:window.hist,cats:window.extraCats,writes:window.__qaWrites.length,
+ fields:['mItem','mQtd','mMotivo'].map(id=>document.getElementById(id).value),
+ type:document.getElementById('btnSaida').className,modal:document.getElementById('modalOverlay').style.display}`);
+}
+for(const [type,quantity,expected] of [['entrada',3.5,13.5],['saida',2.5,7.5]]){
+ scenario('falha na '+type+' preserva saldo historico e rascunho e retry grava uma vez',async p=>{
+  await login(p);await movementDraft(p,type,quantity);const before=await movementState(p);
+  await p.driver.executeScript('window.__qaFailNextWrite=true');await p.click('button[onclick="confirmarMov()"]');await p.alert(/Erro ao salvar dados/);
+  await p.driver.wait(()=>p.driver.executeScript('return !document.getElementById("mQtd").disabled'),10000);
+  assert.deepEqual(await movementState(p),before);await p.waitText('#syncLabel','falha ao salvar');
+  assert.equal(await (await p.element('button[onclick="confirmarMov()"]')).isEnabled(),true);
+  await p.click('button[onclick="confirmarMov()"]');
+  await p.driver.wait(()=>p.driver.executeScript('return document.getElementById("modalOverlay").style.display==="none"'),10000);
+  const after=await filterState(p);assert.equal(after.writes,1);assert.equal(after.items[0].qtd,expected);
+  assert.deepEqual(after.items,after.saved.items);assert.deepEqual(after.hist,after.saved.hist);
+  assert.deepEqual(after.items.slice(1),before.items.slice(1));assert.deepEqual(after.saved.extraCats,before.saved.extraCats);
+  assert.equal(after.hist.length,before.hist.length+1);assert.deepEqual(after.hist.slice(1),before.hist);
+  assert.equal(after.hist[0].tipo,type);assert.equal(after.hist[0].qtd,quantity);assert.equal(after.hist[0].nome,'Produto QA');
+  assert.equal(after.hist[0].motivo,'Rascunho movimentacao QA');assert.equal(after.hist[0].cat,'Papelaria');await p.waitText('#syncLabel','sincronizado');
+ });
+}
+scenario('movimentacao em espera bloqueia formulario e repeticao sem publicar saldo antes da confirmacao',async p=>{
+ await login(p);await movementDraft(p,'saida',2.5);const before=await movementState(p);
+ await p.driver.executeScript('window.__qaHoldNextWrite=true');await p.click('button[onclick="confirmarMov()"]');await p.waitText('button[onclick="confirmarMov()"]','Gravando...');
+ for(const selector of ['#mItem','#mQtd','#mMotivo','#btnEntrada','#btnSaida','button[onclick="closeModal()"]','button[onclick="confirmarMov()"]']){
+  assert.equal(await (await p.element(selector)).isEnabled(),false);
+ }
+ assert.deepEqual(await movementState(p),before);
+ // Chamadas aos mesmos handlers públicos exercitam os guards durante a espera controlada.
+ await p.driver.executeScript('window.closeModal();window.openMov();window.setTipo("entrada");window.confirmarMov();');
+ assert.deepEqual(await movementState(p),before);
+ await p.driver.executeScript('window.__qaReleaseWrite()');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&document.getElementById("modalOverlay").style.display==="none"'),10000);
+ const after=await filterState(p);assert.equal(after.writes,1);assert.equal(after.items[0].qtd,7.5);assert.equal(after.hist.length,1);assert.equal(after.hist[0].tipo,'saida');
+ assert.deepEqual(after.items,after.saved.items);assert.deepEqual(after.hist,after.saved.hist);assert.deepEqual(after.items.slice(1),before.items.slice(1));
+ await p.click('button[onclick="openMov()"]');assert.equal(await (await p.element('#mQtd')).isEnabled(),true);
+ assert.equal(await (await p.element('button[onclick="confirmarMov()"]')).isEnabled(),true);
+ assert.equal(await (await p.element('#mQtd')).getAttribute('value'),'1');assert.equal(await (await p.element('#mMotivo')).getAttribute('value'),'');
+});
