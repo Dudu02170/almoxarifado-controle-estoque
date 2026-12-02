@@ -910,9 +910,17 @@ window.addCat=async function(){
 };
 
 window.removeItem=async function(idx){
-  if(isSaving)return;
+  if(isSaving||!Number.isInteger(idx)||idx<0||idx>=window.items.length)return;
   if(!confirm(`Remover "${window.items[idx].nome}"?\nEssa acao nao pode ser desfeita.`))return;
-  window.items.splice(idx,1);await saveData();renderAll();
+  const nextItems=window.items.filter((_,i)=>i!==idx);
+  const controls=Array.from(document.querySelectorAll('button[onclick^="window.removeItem("]')).map(el=>({el,disabled:el.disabled,label:el.textContent}));
+  controls.forEach(({el})=>{el.disabled=true;if(el.getAttribute('onclick')===`window.removeItem(${idx})`)el.textContent='Removendo...';});
+  try{
+    if(!await saveData({items:nextItems,hist:window.hist,extraCats:window.extraCats}))return;
+    window.items=nextItems;renderAll();
+  }finally{
+    controls.forEach(({el,disabled,label})=>{el.disabled=disabled;el.textContent=label;});
+  }
 };
 
 window.openMov=function(){

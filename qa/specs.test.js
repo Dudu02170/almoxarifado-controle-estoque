@@ -1,4 +1,4 @@
-import { scenario, assert, By } from './support.js';
+import { scenario, assert, By, until } from './support.js';
 import { Key } from 'selenium-webdriver';
 async function login(p,path='/'){
  await p.open(path);await p.fill('#loginEmail','qa@example.test');await p.fill('#loginPassword','SenhaQA123!');
@@ -346,4 +346,38 @@ scenario('movimentacao em espera bloqueia formulario e repeticao sem publicar sa
  await p.click('button[onclick="openMov()"]');assert.equal(await (await p.element('#mQtd')).isEnabled(),true);
  assert.equal(await (await p.element('button[onclick="confirmarMov()"]')).isEnabled(),true);
  assert.equal(await (await p.element('#mQtd')).getAttribute('value'),'1');assert.equal(await (await p.element('#mMotivo')).getAttribute('value'),'');
+});
+
+scenario('remocao filtrada cancelada ou rejeitada preserva produto historico e permite retry',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'estoque');await p.fill('#eSearch','Zerado QA');
+ const button='#estoqueTable button[onclick="window.removeItem(2)"]',before=await filterState(p);
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Zerado QA']);
+ await p.click(button);const cancel=await p.driver.wait(until.alertIsPresent(),10000);assert.match(await cancel.getText(),/Remover "Zerado QA"/);await cancel.dismiss();
+ assert.deepEqual(await filterState(p),before);
+ await p.driver.executeScript('window.__qaFailNextWrite=true');await p.click(button);await p.alert(/Remover "Zerado QA"/);await p.alert(/Erro ao salvar dados/);
+ await p.driver.wait(async()=>(await p.element(button)).isEnabled(),10000);
+ assert.deepEqual(await filterState(p),before);assert.deepEqual(await productNames(p,'#estoqueTable'),['Zerado QA']);await p.waitText('#syncLabel','falha ao salvar');
+ await p.click(button);await p.alert(/Remover "Zerado QA"/);
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items.length===2'),10000);
+ const after=await filterState(p);assert.deepEqual(after.items,before.items.slice(0,2));assert.deepEqual(after.items,after.saved.items);
+ assert.deepEqual(after.hist,before.hist);assert.deepEqual(after.saved.hist,before.saved.hist);assert.deepEqual(after.saved.extraCats,before.saved.extraCats);
+ assert.equal(after.writes,1);assert.deepEqual(await rows(p,'#estoqueTable'),[]);await p.waitText('#estoqueTable','Nenhum produto encontrado.');
+ await clearSearch(p,'#eSearch');assert.deepEqual(await productNames(p,'#estoqueTable'),['Produto QA','Critico QA']);await kpis(p,['2','1','1','0']);
+});
+scenario('remocao no cadastro aguarda gravacao sem sumir da memoria e bloqueia interferencia',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'cadastro');await p.fill('#cNome','Rascunho mantido QA');await p.fill('#cQtd','4');await p.fill('#cMin','1');
+ const before=await cadastroState(p),button='#cadTable button[onclick="window.removeItem(0)"]';
+ await p.driver.executeScript('window.__qaHoldNextWrite=true');await p.click(button);await p.alert(/Remover "Produto QA"/);await p.waitText(button,'Removendo...');
+ const controls=await p.driver.findElements(By.css('#cadTable button[onclick^="window.removeItem("]'));
+ for(const control of controls)assert.equal(await control.isEnabled(),false);
+ assert.deepEqual(await cadastroState(p),before);
+ // Guards públicos locais durante a espera; não é concorrência real do Firestore.
+ await p.driver.executeScript('window.removeItem(1);window.addItem();window.addCat();window.openMov();');
+ assert.deepEqual(await cadastroState(p),before);assert.equal(await p.driver.executeScript('return document.getElementById("modalOverlay").style.display'), 'none');
+ await p.driver.executeScript('window.__qaReleaseWrite()');await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items.length===2'),10000);
+ const after=await cadastroState(p);assert.deepEqual(after.items,before.items.slice(1));assert.deepEqual(after.items,after.saved.items);
+ assert.deepEqual(after.saved.hist,before.saved.hist);assert.deepEqual(after.hist,before.hist);assert.deepEqual(after.saved.extraCats,before.saved.extraCats);
+ assert.deepEqual(after.fields,before.fields);assert.equal(after.writes,1);assert.deepEqual(await productNames(p,'#cadTable'),['Critico QA','Zerado QA']);
+ assert.equal(await (await p.element('#cadTable button[onclick="window.removeItem(0)"]')).isEnabled(),true);
+ await kpis(p,['2','0','1','1']);await nav(p,'estoque');assert.deepEqual(await productNames(p,'#estoqueTable'),['Critico QA','Zerado QA']);
 });

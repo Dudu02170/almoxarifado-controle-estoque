@@ -22,3 +22,6 @@ QA-EST-003: dois cenários novos (21 no total) validam cadastro rejeitado com ra
 
 ## Falha na movimentação
 Total vigente: 24 Selenium (21 anteriores + três). Entradas/saídas rejeitadas preservam saldo/histórico/formulário; retry publica exatamente um movimento. Espera bloqueia controles e handlers públicos locais sem publicar estado antes da confirmação; sucesso fecha o modal e libera nova abertura. Usa os hooks de falha/espera existentes, sem alterar adaptador ou asserções anteriores. Firestore em memória, sem integração real; critérios e limites em KNOWN_ISSUES.md (QA-EST-004). JUnit/resultado no Actions/PR #2.
+
+## Remoção confirmada pelo armazenamento
+QA-EST-005: total vigente 26 Selenium (24 anteriores + duas novas). Tabela filtrada cobre cancelamento/rejeição/retry preservando histórico; cadastro cobre espera sem publicar remoção, bloqueio local, rascunho e índices/KPIs corretos após sucesso. Mesma fixture de datas e hooks de erro/espera, sem alteração de adaptador/dependências ou asserções anteriores. Firestore em memória não comprova integração real; critérios/limites em KNOWN_ISSUES.md e evidência no Actions/PR #2.
