@@ -381,3 +381,40 @@ scenario('remocao no cadastro aguarda gravacao sem sumir da memoria e bloqueia i
  assert.equal(await (await p.element('#cadTable button[onclick="window.removeItem(0)"]')).isEnabled(),true);
  await kpis(p,['2','0','1','1']);await nav(p,'estoque');assert.deepEqual(await productNames(p,'#estoqueTable'),['Critico QA','Zerado QA']);
 });
+
+async function categoryState(p){
+ return {...await cadastroState(p),...await p.driver.executeScript(`return {cats:window.extraCats,category:document.getElementById('cCatNova').value,
+ options:['cCat','eCat'].map(id=>[...document.getElementById(id).options].map(o=>o.value))}`)};
+}
+scenario('categoria rejeitada preserva rascunhos e opcoes e retry cria uma unica categoria',async p=>{
+ await cadastro(p,'Produto rascunho categoria QA');await p.fill('#cQtd','4');await p.fill('#cMin','2');await p.fill('#cCatNova','Categoria retry QA');
+ const before=await categoryState(p),button='button[onclick="addCat()"]';
+ await p.driver.executeScript('window.__qaFailNextWrite=true');await p.click(button);await p.alert(/Erro ao salvar dados/);
+ await p.driver.wait(async()=>(await p.element(button)).isEnabled(),10000);
+ assert.deepEqual(await categoryState(p),before);assert.equal(await (await p.element('#cCatNova')).isEnabled(),true);await p.waitText('#syncLabel','falha ao salvar');
+ await p.click(button);await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&!document.getElementById("cCatNova").disabled'),10000);
+ const saved=await categoryState(p);assert.deepEqual(saved.cats,['Categoria retry QA']);assert.deepEqual(saved.saved.extraCats,saved.cats);
+ assert.deepEqual(saved.items,before.items);assert.deepEqual(saved.hist,before.hist);assert.deepEqual(saved.saved.items,before.saved.items);assert.deepEqual(saved.saved.hist,before.saved.hist);
+ assert.deepEqual(saved.fields,before.fields);assert.equal(saved.category,'');assert.equal(saved.writes,1);
+ for(const options of saved.options)assert.equal(options.filter(c=>c==='Categoria retry QA').length,1);
+ await p.fill('#cCatNova','Categoria retry QA');const duplicate=await categoryState(p);await p.click(button);await p.alert(/Categoria ja existe/);
+ assert.deepEqual(await categoryState(p),duplicate);await p.waitText(button,'Criar categoria');
+});
+scenario('categoria em espera bloqueia repeticao e nao publica antes da confirmacao',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'cadastro');await p.fill('#cNome','Produto aguardando categoria QA');await p.select('#cCat','Papelaria');
+ await p.fill('#cQtd','4');await p.fill('#cMin','2');await p.fill('#cCatNova','Categoria espera QA');
+ const before=await categoryState(p),button='button[onclick="addCat()"]';
+ await p.driver.executeScript('window.__qaHoldNextWrite=true');await p.click(button);await p.waitText(button,'Criando...');
+ assert.equal(await (await p.element(button)).isEnabled(),false);assert.equal(await (await p.element('#cCatNova')).isEnabled(),false);
+ assert.deepEqual(await categoryState(p),before);
+ // Exercita somente guards públicos locais durante a espera do adaptador.
+ await p.driver.executeScript('window.addCat();window.addItem();window.removeItem(0);window.openMov();');
+ assert.deepEqual(await categoryState(p),before);assert.equal(await p.driver.executeScript('return document.getElementById("modalOverlay").style.display'),'none');
+ await p.driver.executeScript('window.__qaReleaseWrite()');await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&!document.getElementById("cCatNova").disabled'),10000);
+ const saved=await categoryState(p);assert.deepEqual(saved.cats,['Categoria espera QA']);assert.deepEqual(saved.saved.extraCats,saved.cats);
+ assert.deepEqual(saved.items,before.items);assert.deepEqual(saved.hist,before.hist);assert.deepEqual(saved.saved.items,before.saved.items);assert.deepEqual(saved.saved.hist,before.saved.hist);
+ assert.deepEqual(saved.fields,before.fields);assert.equal(saved.category,'');assert.equal(saved.writes,1);await p.waitText(button,'Criar categoria');
+ await p.select('#cCat','Categoria espera QA');assert.equal(await (await p.element('#cCat')).getAttribute('value'),'Categoria espera QA');
+ await nav(p,'estoque');await p.select('#eCat','Categoria espera QA');await p.waitText('#estoqueTable','Nenhum produto encontrado.');
+ assert.deepEqual((await filterState(p)).saved,saved.saved);assert.equal((await filterState(p)).writes,1);
+});

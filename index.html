@@ -904,9 +904,18 @@ window.addCat=async function(){
   const nova=document.getElementById('cCatNova').value.trim();
   if(!nova){alert('Digite o nome da categoria.');return;}
   if(allCats().includes(nova)){alert('Categoria ja existe.');return;}
-  window.extraCats.push(nova);
-  document.getElementById('cCatNova').value='';
-  await saveData();populateCatFilters();
+  const nextCats=window.extraCats.concat(nova);
+  const field=document.getElementById('cCatNova');
+  const button=document.querySelector('button[onclick="addCat()"]');
+  const controls=[field,button].map(el=>({el,disabled:el.disabled}));
+  const label=button.textContent;
+  controls.forEach(({el})=>el.disabled=true);button.textContent='Criando...';
+  try{
+    if(!await saveData({items:window.items,hist:window.hist,extraCats:nextCats}))return;
+    window.extraCats=nextCats;field.value='';populateCatFilters();
+  }finally{
+    controls.forEach(({el,disabled})=>el.disabled=disabled);button.textContent=label;
+  }
 };
 
 window.removeItem=async function(idx){

@@ -25,3 +25,6 @@ Total vigente: 24 Selenium (21 anteriores + três). Entradas/saídas rejeitadas 
 
 ## Remoção confirmada pelo armazenamento
 QA-EST-005: total vigente 26 Selenium (24 anteriores + duas novas). Tabela filtrada cobre cancelamento/rejeição/retry preservando histórico; cadastro cobre espera sem publicar remoção, bloqueio local, rascunho e índices/KPIs corretos após sucesso. Mesma fixture de datas e hooks de erro/espera, sem alteração de adaptador/dependências ou asserções anteriores. Firestore em memória não comprova integração real; critérios/limites em KNOWN_ISSUES.md e evidência no Actions/PR #2.
+
+## Categoria confirmada antes de publicar
+QA-EST-006: total vigente 28 Selenium (26 anteriores + dois). Falha mantém categoria digitada/opções/dados/rascunho do produto; retry inclui uma vez e duplicata não grava. Espera bloqueia campo/botão e handlers locais; confirmação preserva histórico e torna a opção selecionável. Mesmo Firestore em memória, hooks, fixtures, suporte e dependências; não é integração real. Critérios em KNOWN_ISSUES.md, resultado integral/logs no Actions/PR #2.

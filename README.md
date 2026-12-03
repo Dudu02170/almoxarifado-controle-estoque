@@ -33,3 +33,5 @@ JavaScript (módulos ES) · HTML · CSS · Firebase Authentication · Cloud Fire
 **Eduardo Consul** · [LinkedIn](https://www.linkedin.com/in/eduardo-consul/) · [GitHub](https://github.com/Dudu02170)
 
 A remoção de produtos exige confirmação e só altera a lista visível após a gravação ser aceita. Falhas preservam o produto e permitem tentar novamente; o histórico anterior permanece disponível. Durante o envio, repetição local fica bloqueada.
+
+Criar categoria também aguarda a confirmação da gravação. Falha preserva o nome digitado, as opções existentes e o rascunho do produto; permite nova tentativa. Durante o envio, o campo e o botão de categoria ficam bloqueados.
