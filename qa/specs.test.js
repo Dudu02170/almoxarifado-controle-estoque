@@ -418,3 +418,43 @@ scenario('categoria em espera bloqueia repeticao e nao publica antes da confirma
  await nav(p,'estoque');await p.select('#eCat','Categoria espera QA');await p.waitText('#estoqueTable','Nenhum produto encontrado.');
  assert.deepEqual((await filterState(p)).saved,saved.saved);assert.equal((await filterState(p)).writes,1);
 });
+
+async function emptyDashboard(p){
+ await kpis(p,['0','0','0','0']);
+ assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("#kpiGrid .kpi-bar-fill")].map(e=>e.style.width)'),['0%','0%','0%','0%']);
+ assert.equal(await p.driver.executeScript('return document.getElementById("alertBar").textContent'),'');
+ await p.waitText('#criticoCount','0 itens');await p.waitText('#criticoList','Nenhum item critico.');
+ await p.waitText('#catChartEmpty','Nenhum produto cadastrado.');
+ assert.equal(await (await p.driver.findElement(By.css('#catChartWrap'))).isDisplayed(),false);
+}
+scenario('remover ultimo produto zera dashboard e preserva historico anterior',async p=>{
+ await login(p,'/?qaHistory=dates');const before=await filterState(p);
+ await nav(p,'cadastro');
+ for(const name of ['Produto QA','Critico QA','Zerado QA']){
+  await p.click('#cadTable button[onclick="window.removeItem(0)"]');await p.alert(new RegExp('Remover "'+name+'"'));
+  await p.driver.wait(()=>p.driver.executeScript('return window.items.length===arguments[0]',3-['Produto QA','Critico QA','Zerado QA'].indexOf(name)-1),5000);
+ }
+ const saved=await filterState(p);assert.deepEqual(saved.items,[]);assert.deepEqual(saved.saved.items,[]);
+ assert.deepEqual(saved.hist,before.hist);assert.deepEqual(saved.saved.hist,before.saved.hist);assert.deepEqual(saved.saved.extraCats,before.saved.extraCats);assert.equal(saved.writes,3);
+ await nav(p,'dashboard');await emptyDashboard(p);
+ await p.waitText('#recentHist','Fevereiro QA');await p.waitText('#recentHist','Legado QA');
+ for(const [page,table,message]of [['estoque','#estoqueTable','Nenhum produto encontrado.'],['reposicao','#reposTable','Nenhum item precisa de reposicao.'],['pedido','#pedidoTable','Nenhum item precisa de reposicao']]){
+  await nav(p,page);await p.waitText(table,message);
+ }
+ await nav(p,'dashboard');await emptyDashboard(p);assert.deepEqual(await filterState(p),saved);
+});
+scenario('dashboard inicia vazio sem semear e volta a mostrar produto apos cadastro',async p=>{
+ await p.open();
+ await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,{items:[],hist:[],extraCats:['Categoria Vazia QA']})).then(()=>done(),e=>done(String(e)));`);
+ await p.fill('#loginEmail','qa@example.test');await p.fill('#loginPassword','SenhaQA123!');await p.click('#btnLogin');
+ await p.waitText('#sideUserName','qa@example.test');await emptyDashboard(p);await p.waitText('#recentHist','Sem movimentacoes registradas.');
+ const empty=await filterState(p);assert.deepEqual(empty.items,[]);assert.deepEqual(empty.saved,{items:[],hist:[],extraCats:['Categoria Vazia QA']});assert.equal(empty.writes,1,'somente preparacao da fixture, sem seed ou escrita ao consultar');
+ await nav(p,'cadastro');await p.fill('#cNome','Retorno QA');await p.select('#cCat','Categoria Vazia QA');await p.fill('#cQtd','4');await p.fill('#cMin','1');
+ await p.click('button[onclick="addItem()"]');await p.waitText('#cadTable','Retorno QA');
+ await nav(p,'dashboard');await kpis(p,['1','1','0','0']);
+ assert.equal(await (await p.driver.findElement(By.css('#catChartEmpty'))).isDisplayed(),false);
+ assert.equal(await (await p.element('#catChartWrap')).isDisplayed(),true);
+ assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("#kpiGrid .kpi-bar-fill")].map(e=>e.style.width)'),['100%','100%','0%','0%']);
+ const saved=await filterState(p);assert.deepEqual(saved.items,[{nome:'Retorno QA',cat:'Categoria Vazia QA',qtd:4,min:1}]);assert.deepEqual(saved.saved.items,saved.items);
+ assert.deepEqual(saved.hist,[]);assert.deepEqual(saved.saved.extraCats,empty.saved.extraCats);assert.equal(saved.writes,2);
+});

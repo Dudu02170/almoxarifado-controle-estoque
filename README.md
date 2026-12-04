@@ -35,3 +35,5 @@ JavaScript (módulos ES) · HTML · CSS · Firebase Authentication · Cloud Fire
 A remoção de produtos exige confirmação e só altera a lista visível após a gravação ser aceita. Falhas preservam o produto e permitem tentar novamente; o histórico anterior permanece disponível. Durante o envio, repetição local fica bloqueada.
 
 Criar categoria também aguarda a confirmação da gravação. Falha preserva o nome digitado, as opções existentes e o rascunho do produto; permite nova tentativa. Durante o envio, o campo e o botão de categoria ficam bloqueados.
+
+Com o estoque vazio, o dashboard mostra indicadores zerados e informa que não há produtos cadastrados. Remover o último produto limpa os alertas e o gráfico anteriores, preservando o histórico. Cadastrar um novo produto recompõe o painel.

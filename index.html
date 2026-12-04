@@ -287,7 +287,7 @@ tr:hover td{background:#FAFBFE}
             <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:#F5A623;display:inline-block"></span>Atencao</span>
           </div>
         </div>
-        <div style="padding:16px"><div class="chart-wrap"><canvas id="catChart"></canvas></div></div>
+        <div style="padding:16px"><div id="catChartEmpty" class="empty-state" hidden>Nenhum produto cadastrado.</div><div class="chart-wrap" id="catChartWrap"><canvas id="catChart"></canvas></div></div>
       </div>
     </div>
 
@@ -683,15 +683,15 @@ function renderAll(){
 function renderDash(){
   const items=window.items;
   const total=items.length;
-  if(total===0)return;
+  const percentual=n=>total?Math.round(n/total*100):0;
   const nOk=items.filter(i=>st(i)==='ok').length;
   const nRepor=items.filter(i=>st(i)==='repor').length;
   const nZerado=items.filter(i=>st(i)==='zerado').length;
   document.getElementById('kpiGrid').innerHTML=`
-    <div class="kpi"><div class="kpi-label">Total de itens</div><div class="kpi-val">${total}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:100%;background:#E8ECF4"></div></div></div>
-    <div class="kpi"><div class="kpi-label">OK</div><div class="kpi-val ok">${nOk}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${Math.round(nOk/total*100)}%;background:var(--ok-fg)"></div></div></div>
-    <div class="kpi"><div class="kpi-label">Repor</div><div class="kpi-val warn">${nRepor}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${Math.round(nRepor/total*100)}%;background:var(--warn-fg)"></div></div></div>
-    <div class="kpi"><div class="kpi-label">Zerado</div><div class="kpi-val danger">${nZerado}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${Math.round(nZerado/total*100)}%;background:var(--danger-fg)"></div></div></div>
+    <div class="kpi"><div class="kpi-label">Total de itens</div><div class="kpi-val">${total}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${total?100:0}%;background:#E8ECF4"></div></div></div>
+    <div class="kpi"><div class="kpi-label">OK</div><div class="kpi-val ok">${nOk}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${percentual(nOk)}%;background:var(--ok-fg)"></div></div></div>
+    <div class="kpi"><div class="kpi-label">Repor</div><div class="kpi-val warn">${nRepor}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${percentual(nRepor)}%;background:var(--warn-fg)"></div></div></div>
+    <div class="kpi"><div class="kpi-label">Zerado</div><div class="kpi-val danger">${nZerado}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${percentual(nZerado)}%;background:var(--danger-fg)"></div></div></div>
   `;
   const alertas=items.filter(i=>st(i)==='zerado');
   document.getElementById('alertBar').innerHTML=alertas.length
@@ -724,6 +724,8 @@ function renderDash(){
   items.forEach(i=>{if(catMap[i.cat])catMap[i.cat][st(i)==='ok'?'ok':'r']++;});
   const labels=Object.keys(catMap).filter(c=>catMap[c].ok+catMap[c].r>0);
   const ctx=document.getElementById('catChart');
+  document.getElementById('catChartEmpty').hidden=labels.length>0;
+  document.getElementById('catChartWrap').hidden=labels.length===0;
   if(ctx&&labels.length>0){
     chartInst=new Chart(ctx,{
       type:'bar',
