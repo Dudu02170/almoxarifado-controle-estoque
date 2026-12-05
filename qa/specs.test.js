@@ -458,3 +458,67 @@ scenario('dashboard inicia vazio sem semear e volta a mostrar produto apos cadas
  const saved=await filterState(p);assert.deepEqual(saved.items,[{nome:'Retorno QA',cat:'Categoria Vazia QA',qtd:4,min:1}]);assert.deepEqual(saved.saved.items,saved.items);
  assert.deepEqual(saved.hist,[]);assert.deepEqual(saved.saved.extraCats,empty.saved.extraCats);assert.equal(saved.writes,2);
 });
+
+async function minimumPrompt(p,selector,value){
+ await p.click(selector);await p.alert(/Estoque minimo de/,value);
+}
+async function expectMinimumState(p,before,index,min,writes){
+ const after=await filterState(p);
+ const expected=before.items.map((item,i)=>i===index?{...item,min}:item);
+ assert.deepEqual(after.items,expected);assert.deepEqual(after.saved.items,expected);
+ assert.deepEqual(after.hist,before.hist);assert.deepEqual(after.saved.hist,before.saved.hist);
+ assert.deepEqual(after.saved.extraCats,before.saved.extraCats);assert.equal(after.writes,writes);
+ return after;
+}
+scenario('editar minimo pelas tabelas recalcula reposicao pedido e indicadores sem movimentar saldo',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'estoque');await p.fill('#eSearch','Critico QA');await p.select('#eStatus','repor');
+ const before=await filterState(p);assert.deepEqual(await productNames(p,'#estoqueTable'),['Critico QA']);
+ await minimumPrompt(p,'#estoqueTable button[onclick="window.editMinimum(1)"]','0');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items[1].min===0'),10000);
+ const zero=await expectMinimumState(p,before,1,0,1);await p.waitText('#estoqueTable','Nenhum produto encontrado.');
+ assert.equal(await (await p.element('#eSearch')).getAttribute('value'),'Critico QA');assert.equal(await (await p.element('#eStatus')).getAttribute('value'),'repor');
+ await nav(p,'dashboard');await kpis(p,['3','2','0','1']);
+ await nav(p,'reposicao');assert.deepEqual(await productNames(p,'#reposTable'),['Zerado QA']);
+ await nav(p,'pedido');assert.deepEqual(await productNames(p,'#pedidoTable'),['Zerado QA']);
+ await nav(p,'cadastro');await minimumPrompt(p,'#cadTable button[onclick="window.editMinimum(1)"]','1.5');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===2&&window.items[1].min===1.5'),10000);
+ const fraction=await expectMinimumState(p,zero,1,1.5,2);
+ await nav(p,'dashboard');await kpis(p,['3','1','1','1']);
+ await nav(p,'reposicao');assert.deepEqual(await productNames(p,'#reposTable'),['Zerado QA','Critico QA']);
+ const row=await p.driver.findElement(By.xpath('//*[@id="reposTable"]//tr[td[1]="Critico QA"]'));
+ assert.deepEqual(await Promise.all((await row.findElements(By.css('td'))).map(e=>e.getText())),['Critico QA','Papelaria','1','1.5','0.5','Repor']);
+ await nav(p,'pedido');
+ const order=await p.driver.findElement(By.xpath('//*[@id="pedidoTable"]//tr[td[1]="Critico QA"]'));
+ assert.deepEqual(await Promise.all((await order.findElements(By.css('td'))).map(e=>e.getText())),['Critico QA','Papelaria','1','1.5','3','Repor']);
+ assert.deepEqual(await filterState(p),fraction);
+});
+scenario('minimo cancelado igual vazio negativo ou invalido nao grava e mantem dados',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'cadastro');const before=await filterState(p),button='#cadTable button[onclick="window.editMinimum(0)"]';
+ await p.click(button);const cancel=await p.driver.wait(until.alertIsPresent(),10000);assert.match(await cancel.getText(),/Produto QA/);await cancel.dismiss();
+ assert.deepEqual(await filterState(p),before);
+ await p.click(button);await p.alert(/Estoque minimo de/);assert.deepEqual(await filterState(p),before);
+ for(const invalid of ['','   ','-1','NaN','Infinity','1.5abc','1,5']){
+  await minimumPrompt(p,button,invalid);await p.alert(/estoque minimo valido/);
+  assert.deepEqual(await filterState(p),before);assert.equal(await (await p.element(button)).isEnabled(),true);
+ }
+ await minimumPrompt(p,button,' 12 ');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items[0].min===12'),10000);
+ await expectMinimumState(p,before,0,12,1);
+});
+scenario('minimo rejeitado permite retry e espera bloqueia repeticao sem publicar antes de confirmar',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'estoque');const before=await filterState(p),button='#estoqueTable button[onclick="window.editMinimum(0)"]';
+ await p.driver.executeScript('window.__qaFailNextWrite=true');await minimumPrompt(p,button,'12');await p.alert(/Erro ao salvar dados/);
+ await p.driver.wait(async()=>(await p.element(button)).isEnabled(),10000);
+ assert.deepEqual(await filterState(p),before);await p.waitText('#syncLabel','falha ao salvar');
+ await p.driver.executeScript('window.__qaHoldNextWrite=true');await minimumPrompt(p,button,'12');await p.waitText(button,'Gravando...');
+ assert.deepEqual(await filterState(p),before);
+ assert.equal(await p.driver.executeScript('return [...document.querySelectorAll("button")].filter(e=>e.getAttribute("onclick")?.startsWith("window.editMinimum(")).every(e=>e.disabled)'),true);
+ // Guards locais durante a espera do adaptador; não é concorrência Firestore real.
+ await p.driver.executeScript('window.editMinimum(2);window.removeItem(0);window.addItem();window.addCat();window.openMov();');
+ assert.deepEqual(await filterState(p),before);
+ assert.equal(await p.driver.executeScript('return document.getElementById("modalOverlay").style.display'),'none');
+ await p.driver.executeScript('window.__qaReleaseWrite()');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items[0].min===12'),10000);
+ await expectMinimumState(p,before,0,12,1);await p.waitText('#syncLabel','sincronizado');
+ assert.equal(await (await p.element(button)).isEnabled(),true);
+});

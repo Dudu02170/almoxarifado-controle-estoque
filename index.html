@@ -787,7 +787,7 @@ function renderEstoque(){
         <td style="font-weight:600;color:${i.qtd<=0?'var(--danger-fg)':i.qtd<=i.min?'var(--warn-fg)':'var(--text)'}">${+i.qtd.toFixed(1)}</td>
         <td>${i.min}</td>
         <td>${badge(i)}</td>
-        <td><button class="action-btn" title="Remover item" onclick="window.removeItem(${ri})">🗑</button></td>
+        <td><button class="action-btn" title="Editar estoque minimo" onclick="window.editMinimum(${ri})">Minimo</button> <button class="action-btn" title="Remover item" onclick="window.removeItem(${ri})">🗑</button></td>
       </tr>`;
     }).join('')}
     </tbody></table>`;
@@ -857,7 +857,7 @@ function renderCad(){
   populateCatFilters();
   document.getElementById('cadCount').textContent=`${items.length} itens`;
   document.getElementById('cadTable').innerHTML=`<table><thead><tr>
-    <th style="width:36%">Produto</th><th>Categoria</th><th>Qtd</th><th>Min</th><th>Status</th><th>Remover</th>
+    <th style="width:36%">Produto</th><th>Categoria</th><th>Qtd</th><th>Min</th><th>Status</th><th>Acoes</th>
   </tr></thead><tbody>
     ${items.map((i,idx)=>`<tr>
       <td style="font-weight:500" title="${i.nome}">${i.nome}</td>
@@ -865,7 +865,7 @@ function renderCad(){
       <td>${+i.qtd.toFixed(1)}</td>
       <td>${i.min}</td>
       <td>${badge(i)}</td>
-      <td><button class="action-btn" onclick="window.removeItem(${idx})">🗑</button></td>
+      <td><button class="action-btn" title="Editar estoque minimo" onclick="window.editMinimum(${idx})">Minimo</button> <button class="action-btn" onclick="window.removeItem(${idx})">🗑</button></td>
     </tr>`).join('')}
   </tbody></table>`;
 }
@@ -917,6 +917,26 @@ window.addCat=async function(){
     window.extraCats=nextCats;field.value='';populateCatFilters();
   }finally{
     controls.forEach(({el,disabled})=>el.disabled=disabled);button.textContent=label;
+  }
+};
+
+
+window.editMinimum=async function(idx){
+  if(isSaving||!Number.isInteger(idx)||idx<0||idx>=window.items.length)return;
+  const item=window.items[idx];
+  const answer=prompt(`Estoque minimo de "${item.nome}" (zero ou maior):`,String(item.min));
+  if(answer===null)return;
+  const input=answer.trim(),min=Number(input);
+  if(!input||!Number.isFinite(min)||min<0){alert('Informe um estoque minimo valido, maior ou igual a zero.');return;}
+  if(min===item.min)return;
+  const nextItems=window.items.map((current,index)=>index===idx?{...current,min}:current);
+  const controls=Array.from(document.querySelectorAll('button[onclick^="window.editMinimum("]')).map(el=>({el,disabled:el.disabled,label:el.textContent}));
+  controls.forEach(({el})=>{el.disabled=true;if(el.getAttribute('onclick')===`window.editMinimum(${idx})`)el.textContent='Gravando...';});
+  try{
+    if(!await saveData({items:nextItems,hist:window.hist,extraCats:window.extraCats}))return;
+    window.items=nextItems;renderAll();
+  }finally{
+    controls.forEach(({el,disabled,label})=>{el.disabled=disabled;el.textContent=label;});
   }
 };
 

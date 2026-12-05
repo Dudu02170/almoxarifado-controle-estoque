@@ -14,6 +14,7 @@ Sistema web de almoxarifado para uma indústria controlar materiais de escritór
 - **Pedido de compra** pronto para imprimir ou enviar por e-mail (EmailJS).
 - **Resumo semanal** do almoxarifado enviado por e-mail.
 - **Cadastro** de itens e categorias.
+- **Estoque mínimo ajustável:** em Produtos ou Cadastro, use **Minimo** para alterar o limite do produto existente. Aceita zero e frações com ponto decimal; recalcula indicadores, reposição e pedido sem mudar saldo ou histórico. Cancelar ou manter o valor não grava. Erro conserva o mínimo anterior; reabra a ação para tentar novamente.
 - **Sincronização em tempo real** entre computadores com Cloud Firestore e login com Firebase Authentication.
 
 ## Como rodar
