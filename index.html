@@ -287,7 +287,7 @@ tr:hover td{background:#FAFBFE}
             <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:#F5A623;display:inline-block"></span>Atencao</span>
           </div>
         </div>
-        <div style="padding:16px"><div class="chart-wrap"><canvas id="catChart"></canvas></div></div>
+        <div style="padding:16px"><div id="catChartEmpty" class="empty-state" hidden>Nenhum produto cadastrado.</div><div class="chart-wrap" id="catChartWrap"><canvas id="catChart"></canvas></div></div>
       </div>
     </div>
 
@@ -297,9 +297,9 @@ tr:hover td{background:#FAFBFE}
         <div class="table-header">
           <span class="table-title">Todos os produtos</span>
           <div class="table-filters">
-            <input type="text" placeholder="Buscar..." id="eSearch" oninput="renderEstoque()">
-            <select id="eCat" onchange="renderEstoque()"><option value="">Todas categorias</option></select>
-            <select id="eStatus" onchange="renderEstoque()">
+            <input type="text" placeholder="Buscar..." id="eSearch">
+            <select id="eCat"><option value="">Todas categorias</option></select>
+            <select id="eStatus">
               <option value="">Todos status</option>
               <option value="ok">OK</option>
               <option value="repor">Repor</option>
@@ -317,12 +317,14 @@ tr:hover td{background:#FAFBFE}
         <div class="table-header">
           <span class="table-title">Historico de movimentacoes</span>
           <div class="table-filters">
-            <input type="text" placeholder="Buscar..." id="hSearch" oninput="renderHist()">
-            <select id="hTipo" onchange="renderHist()">
+            <input type="text" placeholder="Buscar..." id="hSearch">
+            <select id="hTipo">
               <option value="">Todos</option>
               <option value="entrada">Entradas</option>
               <option value="saida">Saidas</option>
             </select>
+            <label>De <input type="date" id="hInicio" aria-label="Data inicial do historico"></label>
+            <label>Ate <input type="date" id="hFim" aria-label="Data final do historico"></label>
           </div>
         </div>
         <div id="histTable"></div>
@@ -372,8 +374,8 @@ tr:hover td{background:#FAFBFE}
           <div class="form-group"><label>Categoria</label>
             <select id="cCat"><option value="">Selecione...</option></select>
           </div>
-          <div class="form-group"><label>Qtd. inicial</label><input type="number" id="cQtd" value="0" min="0"></div>
-          <div class="form-group"><label>Estoque minimo</label><input type="number" id="cMin" value="1" min="0"></div>
+          <div class="form-group"><label>Qtd. inicial</label><input type="number" id="cQtd" value="0" min="0" step="any"></div>
+          <div class="form-group"><label>Estoque minimo</label><input type="number" id="cMin" value="1" min="0" step="any"></div>
           <button class="btn-primary" onclick="addItem()" style="height:38px">Adicionar</button>
         </div>
         <div style="padding:10px 18px;display:flex;align-items:center;gap:8px">
@@ -577,26 +579,28 @@ function setSyncStatus(status){
   const lbl=document.getElementById('syncLabel');
   if(!dot)return;
   dot.className='sync-dot'+(status==='ok'?' ok':status==='saving'?' saving':'');
-  lbl.textContent=status==='ok'?'sincronizado':status==='saving'?'salvando...':'conectando';
+  lbl.textContent=status==='ok'?'sincronizado':status==='saving'?'salvando...':status==='error'?'falha ao salvar':'conectando';
 }
 
 // ── Firestore: salvar ─────────────────────────────────────
-async function saveData(){
+async function saveData(nextState){
   setSyncStatus('saving');
   isSaving=true;
   try{
     await setDoc(doc(db,DATA_DOC),{
-      items: window.items,
-      hist:  window.hist,
-      extraCats: window.extraCats,
+      ...(nextState||{items:window.items,hist:window.hist,extraCats:window.extraCats}),
       updatedAt: new Date().toISOString()
     });
     setSyncStatus('ok');
+    return true;
   }catch(e){
+    setSyncStatus('error');
     console.error('Erro ao salvar:',e);
     alert('Erro ao salvar dados. Verifique sua conexao.');
+    return false;
+  }finally{
+    isSaving=false;
   }
-  isSaving=false;
 }
 
 // ── Firestore: listener em tempo real ────────────────────
@@ -679,15 +683,15 @@ function renderAll(){
 function renderDash(){
   const items=window.items;
   const total=items.length;
-  if(total===0)return;
+  const percentual=n=>total?Math.round(n/total*100):0;
   const nOk=items.filter(i=>st(i)==='ok').length;
   const nRepor=items.filter(i=>st(i)==='repor').length;
   const nZerado=items.filter(i=>st(i)==='zerado').length;
   document.getElementById('kpiGrid').innerHTML=`
-    <div class="kpi"><div class="kpi-label">Total de itens</div><div class="kpi-val">${total}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:100%;background:#E8ECF4"></div></div></div>
-    <div class="kpi"><div class="kpi-label">OK</div><div class="kpi-val ok">${nOk}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${Math.round(nOk/total*100)}%;background:var(--ok-fg)"></div></div></div>
-    <div class="kpi"><div class="kpi-label">Repor</div><div class="kpi-val warn">${nRepor}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${Math.round(nRepor/total*100)}%;background:var(--warn-fg)"></div></div></div>
-    <div class="kpi"><div class="kpi-label">Zerado</div><div class="kpi-val danger">${nZerado}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${Math.round(nZerado/total*100)}%;background:var(--danger-fg)"></div></div></div>
+    <div class="kpi"><div class="kpi-label">Total de itens</div><div class="kpi-val">${total}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${total?100:0}%;background:#E8ECF4"></div></div></div>
+    <div class="kpi"><div class="kpi-label">OK</div><div class="kpi-val ok">${nOk}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${percentual(nOk)}%;background:var(--ok-fg)"></div></div></div>
+    <div class="kpi"><div class="kpi-label">Repor</div><div class="kpi-val warn">${nRepor}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${percentual(nRepor)}%;background:var(--warn-fg)"></div></div></div>
+    <div class="kpi"><div class="kpi-label">Zerado</div><div class="kpi-val danger">${nZerado}</div><div class="kpi-bar"><div class="kpi-bar-fill" style="width:${percentual(nZerado)}%;background:var(--danger-fg)"></div></div></div>
   `;
   const alertas=items.filter(i=>st(i)==='zerado');
   document.getElementById('alertBar').innerHTML=alertas.length
@@ -720,6 +724,8 @@ function renderDash(){
   items.forEach(i=>{if(catMap[i.cat])catMap[i.cat][st(i)==='ok'?'ok':'r']++;});
   const labels=Object.keys(catMap).filter(c=>catMap[c].ok+catMap[c].r>0);
   const ctx=document.getElementById('catChart');
+  document.getElementById('catChartEmpty').hidden=labels.length>0;
+  document.getElementById('catChartWrap').hidden=labels.length===0;
   if(ctx&&labels.length>0){
     chartInst=new Chart(ctx,{
       type:'bar',
@@ -748,6 +754,17 @@ function populateCatFilters(){
   if(mItem){const v=mItem.value;mItem.innerHTML='<option value="">Selecione o produto...</option>'+window.items.map(i=>`<option${i.nome===v?' selected':''}>${i.nome}</option>`).join('');}
 }
 
+// Os filtros chamam funções locais ao módulo, sem callbacks inline no HTML.
+document.getElementById('eSearch').addEventListener('input',renderEstoque);
+document.getElementById('eCat').addEventListener('change',renderEstoque);
+document.getElementById('eStatus').addEventListener('change',renderEstoque);
+document.getElementById('hSearch').addEventListener('input',renderHist);
+document.getElementById('hTipo').addEventListener('change',renderHist);
+for(const id of ['hInicio','hFim']){
+  document.getElementById(id).addEventListener('input',renderHist);
+  document.getElementById(id).addEventListener('change',renderHist);
+}
+
 function renderEstoque(){
   const items=window.items;
   const search=(document.getElementById('eSearch')?.value||'').toLowerCase();
@@ -770,19 +787,37 @@ function renderEstoque(){
         <td style="font-weight:600;color:${i.qtd<=0?'var(--danger-fg)':i.qtd<=i.min?'var(--warn-fg)':'var(--text)'}">${+i.qtd.toFixed(1)}</td>
         <td>${i.min}</td>
         <td>${badge(i)}</td>
-        <td><button class="action-btn" title="Remover item" onclick="window.removeItem(${ri})">🗑</button></td>
+        <td><button class="action-btn" title="Editar estoque minimo" onclick="window.editMinimum(${ri})">Minimo</button> <button class="action-btn" title="Remover item" onclick="window.removeItem(${ri})">🗑</button></td>
       </tr>`;
     }).join('')}
     </tbody></table>`;
+}
+
+function dataHistISO(value){
+  const parts=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value||'');
+  if(!parts)return '';
+  const iso=`${parts[3]}-${parts[2]}-${parts[1]}`;
+  const date=new Date(iso+'T00:00:00Z');
+  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===iso?iso:'';
 }
 
 function renderHist(){
   const hist=window.hist;
   const search=(document.getElementById('hSearch')?.value||'').toLowerCase();
   const selTipo=document.getElementById('hTipo')?.value||'';
+  const inicio=document.getElementById('hInicio').value;
+  const fim=document.getElementById('hFim').value;
+  if(inicio&&fim&&inicio>fim){
+    document.getElementById('histTable').innerHTML='<div class="empty-state" role="alert">A data inicial deve ser anterior ou igual a data final.</div>';
+    return;
+  }
   const filtered=hist.filter(h=>{
     if(selTipo&&h.tipo!==selTipo)return false;
     if(search&&!h.nome.toLowerCase().includes(search))return false;
+    if(inicio||fim){
+      const date=dataHistISO(h.data);
+      if(!date||(inicio&&date<inicio)||(fim&&date>fim))return false;
+    }
     return true;
   });
   document.getElementById('histTable').innerHTML=filtered.length===0
@@ -822,7 +857,7 @@ function renderCad(){
   populateCatFilters();
   document.getElementById('cadCount').textContent=`${items.length} itens`;
   document.getElementById('cadTable').innerHTML=`<table><thead><tr>
-    <th style="width:36%">Produto</th><th>Categoria</th><th>Qtd</th><th>Min</th><th>Status</th><th>Remover</th>
+    <th style="width:36%">Produto</th><th>Categoria</th><th>Qtd</th><th>Min</th><th>Status</th><th>Acoes</th>
   </tr></thead><tbody>
     ${items.map((i,idx)=>`<tr>
       <td style="font-weight:500" title="${i.nome}">${i.nome}</td>
@@ -830,42 +865,97 @@ function renderCad(){
       <td>${+i.qtd.toFixed(1)}</td>
       <td>${i.min}</td>
       <td>${badge(i)}</td>
-      <td><button class="action-btn" onclick="window.removeItem(${idx})">🗑</button></td>
+      <td><button class="action-btn" title="Editar estoque minimo" onclick="window.editMinimum(${idx})">Minimo</button> <button class="action-btn" onclick="window.removeItem(${idx})">🗑</button></td>
     </tr>`).join('')}
   </tbody></table>`;
 }
 
 // ── Actions (exposed to window) ───────────────────────────
 window.addItem=async function(){
+  if(isSaving)return;
   const nome=document.getElementById('cNome').value.trim();
   const cat=document.getElementById('cCat').value;
-  const qtd=parseFloat(document.getElementById('cQtd').value)||0;
-  const min=parseFloat(document.getElementById('cMin').value)||0;
+  const qtdInput=document.getElementById('cQtd').value.trim();
+  const minInput=document.getElementById('cMin').value.trim();
+  const qtd=Number(qtdInput);
+  const min=Number(minInput);
   if(!nome){alert('Digite o nome do produto.');return;}
   if(!cat){alert('Selecione uma categoria.');return;}
+  if(!qtdInput||!Number.isFinite(qtd)||qtd<0){alert('Informe uma quantidade inicial valida, maior ou igual a zero.');return;}
+  if(!minInput||!Number.isFinite(min)||min<0){alert('Informe um estoque minimo valido, maior ou igual a zero.');return;}
   if(window.items.find(i=>i.nome.toLowerCase()===nome.toLowerCase())){alert('Produto ja cadastrado com esse nome.');return;}
-  window.items.push({nome,cat,qtd,min});
-  document.getElementById('cNome').value='';
-  document.getElementById('cQtd').value='0';
-  document.getElementById('cMin').value='1';
-  await saveData();renderAll();
+  const nextItems=window.items.concat({nome,cat,qtd,min});
+  const button=document.querySelector('button[onclick="addItem()"]');
+  const controls=Array.from(button.closest('.form-inline').querySelectorAll('input,select,button')).map(el=>({el,disabled:el.disabled}));
+  const label=button.textContent;
+  controls.forEach(({el})=>el.disabled=true);button.textContent='Adicionando...';
+  try{
+    if(!await saveData({items:nextItems,hist:window.hist,extraCats:window.extraCats}))return;
+    window.items=nextItems;
+    document.getElementById('cNome').value='';
+    document.getElementById('cQtd').value='0';
+    document.getElementById('cMin').value='1';
+    renderAll();
+  }finally{
+    controls.forEach(({el,disabled})=>el.disabled=disabled);button.textContent=label;
+  }
 };
 
 window.addCat=async function(){
+  if(isSaving)return;
   const nova=document.getElementById('cCatNova').value.trim();
   if(!nova){alert('Digite o nome da categoria.');return;}
   if(allCats().includes(nova)){alert('Categoria ja existe.');return;}
-  window.extraCats.push(nova);
-  document.getElementById('cCatNova').value='';
-  await saveData();populateCatFilters();
+  const nextCats=window.extraCats.concat(nova);
+  const field=document.getElementById('cCatNova');
+  const button=document.querySelector('button[onclick="addCat()"]');
+  const controls=[field,button].map(el=>({el,disabled:el.disabled}));
+  const label=button.textContent;
+  controls.forEach(({el})=>el.disabled=true);button.textContent='Criando...';
+  try{
+    if(!await saveData({items:window.items,hist:window.hist,extraCats:nextCats}))return;
+    window.extraCats=nextCats;field.value='';populateCatFilters();
+  }finally{
+    controls.forEach(({el,disabled})=>el.disabled=disabled);button.textContent=label;
+  }
+};
+
+
+window.editMinimum=async function(idx){
+  if(isSaving||!Number.isInteger(idx)||idx<0||idx>=window.items.length)return;
+  const item=window.items[idx];
+  const answer=prompt(`Estoque minimo de "${item.nome}" (zero ou maior):`,String(item.min));
+  if(answer===null)return;
+  const input=answer.trim(),min=Number(input);
+  if(!input||!Number.isFinite(min)||min<0){alert('Informe um estoque minimo valido, maior ou igual a zero.');return;}
+  if(min===item.min)return;
+  const nextItems=window.items.map((current,index)=>index===idx?{...current,min}:current);
+  const controls=Array.from(document.querySelectorAll('button[onclick^="window.editMinimum("]')).map(el=>({el,disabled:el.disabled,label:el.textContent}));
+  controls.forEach(({el})=>{el.disabled=true;if(el.getAttribute('onclick')===`window.editMinimum(${idx})`)el.textContent='Gravando...';});
+  try{
+    if(!await saveData({items:nextItems,hist:window.hist,extraCats:window.extraCats}))return;
+    window.items=nextItems;renderAll();
+  }finally{
+    controls.forEach(({el,disabled,label})=>{el.disabled=disabled;el.textContent=label;});
+  }
 };
 
 window.removeItem=async function(idx){
+  if(isSaving||!Number.isInteger(idx)||idx<0||idx>=window.items.length)return;
   if(!confirm(`Remover "${window.items[idx].nome}"?\nEssa acao nao pode ser desfeita.`))return;
-  window.items.splice(idx,1);await saveData();renderAll();
+  const nextItems=window.items.filter((_,i)=>i!==idx);
+  const controls=Array.from(document.querySelectorAll('button[onclick^="window.removeItem("]')).map(el=>({el,disabled:el.disabled,label:el.textContent}));
+  controls.forEach(({el})=>{el.disabled=true;if(el.getAttribute('onclick')===`window.removeItem(${idx})`)el.textContent='Removendo...';});
+  try{
+    if(!await saveData({items:nextItems,hist:window.hist,extraCats:window.extraCats}))return;
+    window.items=nextItems;renderAll();
+  }finally{
+    controls.forEach(({el,disabled,label})=>{el.disabled=disabled;el.textContent=label;});
+  }
 };
 
 window.openMov=function(){
+  if(isSaving)return;
   populateCatFilters();
   document.getElementById('mQtd').value=1;
   document.getElementById('mMotivo').value='';
@@ -881,13 +971,15 @@ function updateSaldoInfo(){
   if(item)el.textContent=`Saldo atual: ${+item.qtd.toFixed(1)} unidades`;
   else el.textContent='';
 }
-window.closeModal=function(){document.getElementById('modalOverlay').style.display='none';};
+window.closeModal=function(){if(isSaving)return;document.getElementById('modalOverlay').style.display='none';};
 window.setTipo=function(t){
+  if(isSaving)return;
   movTipo=t;
   document.getElementById('btnEntrada').className='tipo-btn'+(t==='entrada'?' on-entrada':'');
   document.getElementById('btnSaida').className='tipo-btn'+(t==='saida'?' on-saida':'');
 };
 window.confirmarMov=async function(){
+  if(isSaving)return;
   const nome=document.getElementById('mItem').value;
   const qtd=parseFloat(document.getElementById('mQtd').value)||0;
   const motivo=document.getElementById('mMotivo').value.trim()||'—';
@@ -896,9 +988,18 @@ window.confirmarMov=async function(){
   const item=window.items.find(i=>i.nome===nome);
   if(!item)return;
   if(movTipo==='saida'&&item.qtd<qtd){alert(`Estoque insuficiente!\nDisponivel: ${item.qtd}\nSolicitado: ${qtd}`);return;}
-  item.qtd=+(item.qtd+(movTipo==='entrada'?qtd:-qtd)).toFixed(2);
-  window.hist.unshift({tipo:movTipo,nome,cat:item.cat,qtd,motivo,data:today()});
-  await saveData();window.closeModal();renderAll();
+  const nextItems=window.items.map(i=>i===item?{...i,qtd:+(i.qtd+(movTipo==='entrada'?qtd:-qtd)).toFixed(2)}:i);
+  const nextHist=[{tipo:movTipo,nome,cat:item.cat,qtd,motivo,data:today()},...window.hist];
+  const controls=document.querySelectorAll('#modalOverlay input,#modalOverlay select,#modalOverlay button');
+  const button=document.querySelector('button[onclick="confirmarMov()"]');
+  controls.forEach(control=>control.disabled=true);button.textContent='Gravando...';
+  try{
+    if(!await saveData({items:nextItems,hist:nextHist,extraCats:window.extraCats}))return;
+    window.items=nextItems;window.hist=nextHist;
+    window.closeModal();renderAll();
+  }finally{
+    controls.forEach(control=>control.disabled=false);button.textContent='Confirmar';
+  }
 };
 
 window.nav=function(page,el){

@@ -5,8 +5,29 @@ cd qa
 npm install
 npm test
 ```
-Nove cenários cobrem login, KPIs, criação, duplicata, entrada, saída, saldo insuficiente, quantidade zero e busca.
+Dezesseis cenários cobrem login, KPIs, criação, duplicata, entrada, saída, saldo insuficiente, quantidade zero, limites e conservação de saldo fracionário, busca de produtos e combinações/restauração dos filtros de estoque e histórico. Os filtros verificam também a preservação dos dados e a ausência de gravações.
 O servidor local substitui somente os imports de Firebase e bibliotecas externas por adaptadores de teste. HTML, handlers e cálculos vêm do código real. Banco em memória reinicia a cada navegador.
 Dados e credenciais fictícios: qa@example.test / SenhaQA123!. E-mails são bloqueados.
 Não valida o serviço Firebase, permissões de produção, concorrência ou entrega de e-mails. Evolução: usar Firebase Emulator para integração.
 JUnit e evidências nas falhas em reports/. CI automática nos PRs.
+
+## Histórico por período
+Em Movimentações, preencher De e/ou Até limita a consulta por data, incluindo os dois dias. Os limites podem ser usados separadamente e combinados com busca e tipo. Um período invertido mostra uma mensagem; corrigir ou limpar os campos recupera a consulta. Sem datas, o histórico inteiro volta a aparecer, inclusive registros legados sem data reconhecível.
+
+Três novas regressões usam `/?qaHistory=dates`, com seis movimentações fictícias distribuídas entre dezembro/2025, janeiro/2026, fevereiro/2026 e um registro Sem data. O adaptador QA fornece esses dados antes do login; os demais cenários continuam com o histórico vazio original. Os controles nativos de data recebem valores ISO via DOM e eventos input/change para evitar dependência da configuração regional do Chrome. Isso verifica os listeners e a tabela real, sem validar o calendário visual do navegador.
+
+As verificações cobrem bordas inclusivas, mesmo dia, limites independentes, virada de mês/ano, combinação com nome/tipo, resultado vazio, período invertido, recuperação e ausência de gravações ou alterações de saldo/histórico.
+
+QA-EST-003: dois cenários novos (21 no total) validam cadastro rejeitado com rascunho/estado intactos, retry único e envio em espera bloqueando alterações locais. Hooks explícitos __qaFailNextWrite/__qaHoldNextWrite do adaptador atuam antes da publicação. São falhas/esperas simuladas em memória, sem validação do SDK, regras ou concorrência do Firestore real. Critérios em KNOWN_ISSUES.md.
+
+## Falha na movimentação
+Total vigente: 24 Selenium (21 anteriores + três). Entradas/saídas rejeitadas preservam saldo/histórico/formulário; retry publica exatamente um movimento. Espera bloqueia controles e handlers públicos locais sem publicar estado antes da confirmação; sucesso fecha o modal e libera nova abertura. Usa os hooks de falha/espera existentes, sem alterar adaptador ou asserções anteriores. Firestore em memória, sem integração real; critérios e limites em KNOWN_ISSUES.md (QA-EST-004). JUnit/resultado no Actions/PR #2.
+
+## Remoção confirmada pelo armazenamento
+QA-EST-005: total vigente 26 Selenium (24 anteriores + duas novas). Tabela filtrada cobre cancelamento/rejeição/retry preservando histórico; cadastro cobre espera sem publicar remoção, bloqueio local, rascunho e índices/KPIs corretos após sucesso. Mesma fixture de datas e hooks de erro/espera, sem alteração de adaptador/dependências ou asserções anteriores. Firestore em memória não comprova integração real; critérios/limites em KNOWN_ISSUES.md e evidência no Actions/PR #2.
+
+## Categoria confirmada antes de publicar
+QA-EST-006: total vigente 28 Selenium (26 anteriores + dois). Falha mantém categoria digitada/opções/dados/rascunho do produto; retry inclui uma vez e duplicata não grava. Espera bloqueia campo/botão e handlers locais; confirmação preserva histórico e torna a opção selecionável. Mesmo Firestore em memória, hooks, fixtures, suporte e dependências; não é integração real. Critérios em KNOWN_ISSUES.md, resultado integral/logs no Actions/PR #2.
+
+## Configurar mínimo de produto existente
+Produtos e Cadastro oferecem Minimo, com o valor atual em diálogo nativo. Aceita zero/frações não negativas (ponto decimal), sem alterar saldo ou histórico. Cancelar/igual/inválido não grava; falha conserva o mínimo anterior e libera retry, que exige informar novamente. Três Selenium novos: tabela filtrada/Cadastro com reposição/pedido/KPIs; cancelamento/valores inválidos; rejeição/espera/bloqueio e confirmação. Total previsto: 33, com os 30 anteriores intactos e adaptadores/dependências preservados. Critérios e limites em KNOWN_ISSUES.md; resultado integral/logs no Actions/PR #2. Não é integração Firestore real.

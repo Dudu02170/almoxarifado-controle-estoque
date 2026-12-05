@@ -1,13 +1,14 @@
-import { scenario, assert, By } from './support.js';
-async function login(p){
- await p.open();await p.fill('#loginEmail','qa@example.test');await p.fill('#loginPassword','SenhaQA123!');
+import { scenario, assert, By, until } from './support.js';
+import { Key } from 'selenium-webdriver';
+async function login(p,path='/'){
+ await p.open(path);await p.fill('#loginEmail','qa@example.test');await p.fill('#loginPassword','SenhaQA123!');
  await p.click('#btnLogin');await p.waitText('#sideUserName','qa@example.test');
  await p.waitText('#kpiGrid','Total de itens');
 }
 async function nav(p,page){await p.click('.nav-item[onclick="nav(\''+page+'\',this)"]');}
-async function movement(p,quantity,type='entrada'){
+async function movement(p,quantity,type='entrada',product='Produto QA'){
  await p.click('button[onclick="openMov()"]');
- await p.select('#mItem','Produto QA');await p.fill('#mQtd',quantity);await p.fill('#mMotivo','Movimento QA');
+ await p.select('#mItem',product);await p.fill('#mQtd',quantity);await p.fill('#mMotivo','Movimento QA');
  if(type==='saida')await p.click('#btnSaida');
  await p.click('button[onclick="confirmarMov()"]');
 }
@@ -62,6 +63,71 @@ scenario('busca de estoque filtra itens',async p=>{
  assert.match(table,/Zerado QA/);assert.doesNotMatch(table,/Produto QA/);
 });
 
+async function rows(p,table){
+ const elements=await p.driver.findElements(By.css(table+' tbody tr'));
+ return Promise.all(elements.map(e=>e.getText()));
+}
+async function productNames(p,table,column=1){
+ const elements=await p.driver.findElements(By.css(`${table} tbody tr td:nth-child(${column})`));
+ return Promise.all(elements.map(e=>e.getText()));
+}
+async function filterState(p){
+ return p.driver.executeScript('return {saved:window.__qaData(),items:window.items,hist:window.hist,writes:window.__qaWrites.length}');
+}
+async function clearSearch(p,selector){
+ // WebDriver.clear() pode não disparar input; apagar por teclas percorre o fluxo do usuário.
+ const field=await p.element(selector);
+ await field.sendKeys(Key.HOME,Key.chord(Key.SHIFT,Key.END),Key.BACK_SPACE);
+ assert.equal(await field.getAttribute('value'),'');
+}
+scenario('filtros de estoque combinam busca categoria e status sem gravar',async p=>{
+ await login(p);await nav(p,'estoque');
+ const before=await filterState(p);
+ const all=['Produto QA','Critico QA','Zerado QA'];
+ await p.select('#eCat','Papelaria');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),all.slice(0,2));
+ await p.select('#eStatus','repor');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Critico QA']);
+ await p.fill('#eSearch','PRODUTO');
+ assert.deepEqual(await rows(p,'#estoqueTable'),[]);
+ await p.waitText('#estoqueTable','Nenhum produto encontrado.');
+ await p.select('#eStatus','ok');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Produto QA']);
+ await clearSearch(p,'#eSearch');
+ await p.select('#eCat','Producao');
+ assert.deepEqual(await rows(p,'#estoqueTable'),[]);
+ await p.select('#eStatus','zerado');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Zerado QA']);
+ await p.select('#eCat','');await p.select('#eStatus','');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),all);
+ assert.deepEqual(await filterState(p),before,'filtros não alteram saldos, histórico ou persistência');
+});
+
+scenario('historico combina busca e tipo e restaura movimentacoes sem gravar',async p=>{
+ await login(p);
+ await movement(p,5);await committed(p,1);
+ await movement(p,3,'saida');await committed(p,2);
+ await movement(p,2,'entrada','Zerado QA');await committed(p,3);
+ await nav(p,'movimentacoes');
+ const before=await filterState(p);
+ const all=await rows(p,'#histTable');
+ assert.equal(all.length,3);
+ await p.select('#hTipo','saida');
+ assert.deepEqual(await productNames(p,'#histTable',2),['Produto QA']);
+ assert.match((await rows(p,'#histTable'))[0],/Saida\s+-3/);
+ await p.fill('#hSearch','ZERADO');
+ assert.deepEqual(await rows(p,'#histTable'),[]);
+ await p.waitText('#histTable','Nenhuma movimentacao encontrada.');
+ await p.select('#hTipo','entrada');
+ assert.deepEqual(await productNames(p,'#histTable',2),['Zerado QA']);
+ assert.match((await rows(p,'#histTable'))[0],/Entrada\s+\+2/);
+ await clearSearch(p,'#hSearch');
+ assert.deepEqual(await productNames(p,'#histTable',2),['Zerado QA','Produto QA']);
+ await p.select('#hTipo','');
+ assert.deepEqual(await rows(p,'#histTable'),all);
+ assert.deepEqual(await filterState(p),before,'consultar histórico não altera dados ou gravações');
+});
+
 async function committed(p,count){
  await p.driver.wait(()=>p.driver.executeScript(
   'return window.__qaWrites.length===arguments[0]&&document.getElementById("modalOverlay").style.display==="none"',count),
@@ -108,4 +174,351 @@ scenario('movimentacoes fracionarias conservam saldo e ordem do historico',async
   ['entrada','Produto QA',0.1,'Movimento QA']
  ]);
  await kpis(p,['3','1','1','1']);
+});
+
+async function period(p,start,end){
+ // Valores ISO do controle nativo, sem depender do formato regional do Chrome.
+ await p.driver.executeScript(`for(const [id,value] of Object.entries(arguments[0])){
+  const field=document.getElementById(id);field.value=value;
+  field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));
+ }`,{hInicio:start,hFim:end});
+}
+async function historyDates(p){
+ const cells=await p.driver.findElements(By.css('#histTable tbody tr td:first-child'));
+ return Promise.all(cells.map(e=>e.getText()));
+}
+scenario('periodo do historico inclui bordas e permite limites independentes',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'movimentacoes');
+ const before=await filterState(p),all=await rows(p,'#histTable');assert.equal(all.length,6);
+ await period(p,'2026-01-01','2026-01-31');
+ assert.deepEqual(await historyDates(p),['31/01/2026','15/01/2026','01/01/2026']);
+ await period(p,'2026-01-15','2026-01-15');assert.deepEqual(await historyDates(p),['15/01/2026']);
+ await period(p,'2026-01-31','');assert.deepEqual(await historyDates(p),['01/02/2026','31/01/2026']);
+ await period(p,'','2026-01-01');assert.deepEqual(await historyDates(p),['01/01/2026','31/12/2025']);
+ await period(p,'','');assert.deepEqual(await rows(p,'#histTable'),all);
+ assert.deepEqual(await filterState(p),before,'consultar datas não grava nem descarta o histórico legado');
+});
+scenario('periodo combina nome e tipo sem alterar saldos ou historico',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'movimentacoes');const before=await filterState(p);
+ await period(p,'2026-01-01','2026-01-31');await p.fill('#hSearch','PRODUTO');
+ assert.deepEqual(await historyDates(p),['31/01/2026','15/01/2026']);
+ await p.select('#hTipo','saida');assert.deepEqual(await historyDates(p),['15/01/2026']);
+ await period(p,'2026-02-01','2026-02-01');
+ assert.deepEqual(await historyDates(p),[]);await p.waitText('#histTable','Nenhuma movimentacao encontrada.');
+ await p.fill('#hSearch','Zerado');assert.deepEqual(await historyDates(p),['01/02/2026']);
+ await clearSearch(p,'#hSearch');await p.select('#hTipo','');await period(p,'','');
+ assert.equal((await rows(p,'#histTable')).length,6);assert.deepEqual(await filterState(p),before);
+});
+scenario('periodo invertido informa erro e recupera a consulta apos corrigir',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'movimentacoes');const before=await filterState(p);
+ await period(p,'2026-02-01','2026-01-01');
+ await p.waitText('#histTable [role="alert"]','A data inicial deve ser anterior ou igual a data final.');
+ assert.deepEqual(await historyDates(p),[]);
+ await period(p,'2026-02-01','2026-02-01');assert.deepEqual(await historyDates(p),['01/02/2026']);
+ await period(p,'2030-01-01','2030-12-31');await p.waitText('#histTable','Nenhuma movimentacao encontrada.');
+ await period(p,'','');assert.equal((await rows(p,'#histTable')).length,6);
+ assert.deepEqual(await filterState(p),before,'corrigir período não modifica dados ou gravações');
+});
+
+async function cadastro(p,nome='Cadastro validacao QA'){
+ await login(p);await nav(p,'cadastro');
+ await p.fill('#cNome',nome);await p.select('#cCat','Papelaria');
+}
+async function cadastroState(p){
+ return p.driver.executeScript(`return {
+  ...{saved:window.__qaData(),items:window.items,hist:window.hist,writes:window.__qaWrites.length},
+  fields:['cNome','cCat','cQtd','cMin'].map(id=>document.getElementById(id).value)
+ }`);
+}
+scenario('cadastro rejeita quantidades e minimos negativos sem alterar dados ou formulario',async p=>{
+ await cadastro(p);
+ for(const [qtd,min,message] of [['-2','1',/quantidade inicial valida/],['4','-3',/estoque minimo valido/]]){
+  await p.fill('#cQtd',qtd);await p.fill('#cMin',min);
+  const before=await cadastroState(p);
+  await p.click('button[onclick="addItem()"]');await p.alert(message);
+  assert.deepEqual(await cadastroState(p),before,'rejeicao preserva formulario, saldos, historico e gravacoes');
+ }
+});
+scenario('cadastro rejeita campos numericos vazios ou incompletos e permite corrigir',async p=>{
+ await cadastro(p);
+ for(const [field,value,message] of [['#cQtd','',/quantidade inicial valida/],['#cMin','',/estoque minimo valido/],
+  ['#cQtd','e',/quantidade inicial valida/],['#cMin','e',/estoque minimo valido/]]){
+  await p.fill('#cQtd','4');await p.fill('#cMin','1');await p.fill(field,value);
+  const before=await cadastroState(p);
+  await p.click('button[onclick="addItem()"]');await p.alert(message);
+  assert.deepEqual(await cadastroState(p),before);
+ }
+ await p.fill('#cQtd','4');await p.fill('#cMin','1');
+ await p.click('button[onclick="addItem()"]');await p.waitText('#cadTable','Cadastro validacao QA');
+ assert.equal(await p.driver.executeScript('return window.__qaWrites.length'),1);
+});
+scenario('cadastro aceita zero e fracionarios preservando itens e historico anteriores',async p=>{
+ await cadastro(p,'Zero cadastro QA');const before=await filterState(p);
+ for(const [nome,qtd,min] of [['Zero cadastro QA','0','0'],['Fracionario cadastro QA','0.25','0.5']]){
+  await p.fill('#cNome',nome);await p.fill('#cQtd',qtd);await p.fill('#cMin',min);
+  await p.click('button[onclick="addItem()"]');await p.waitText('#cadTable',nome);
+ }
+ const after=await filterState(p);
+ assert.deepEqual(after.saved.items.slice(0,3),before.saved.items);
+ assert.deepEqual(after.saved.items.slice(3),[
+  {nome:'Zero cadastro QA',cat:'Papelaria',qtd:0,min:0},
+  {nome:'Fracionario cadastro QA',cat:'Papelaria',qtd:0.25,min:0.5}
+ ]);
+ assert.deepEqual(after.saved.hist,before.saved.hist);
+ assert.deepEqual(after.saved.extraCats,before.saved.extraCats);assert.equal(after.writes,2);
+ await kpis(p,['5','1','2','2']);
+});
+
+scenario('cadastro com falha conserva rascunho e dados e permite repetir uma unica inclusao',async p=>{
+ await cadastro(p,'Rascunho persistencia QA');await p.fill('#cQtd','4');await p.fill('#cMin','1');
+ const before=await cadastroState(p);await p.driver.executeScript('window.__qaFailNextWrite=true');
+ await p.click('button[onclick="addItem()"]');await p.alert(/Erro ao salvar dados/);
+ assert.deepEqual(await cadastroState(p),before);
+ await p.waitText('#syncLabel','falha ao salvar');assert.equal(await (await p.element('#cNome')).isEnabled(),true);
+ assert.equal(await (await p.element('button[onclick="addItem()"]')).isEnabled(),true);
+ await p.click('button[onclick="addItem()"]');await p.waitText('#cadTable','Rascunho persistencia QA');
+ const after=await cadastroState(p);assert.equal(after.writes,1);assert.equal(after.saved.items.length,4);
+ assert.deepEqual(after.saved.items.slice(0,3),before.saved.items);assert.deepEqual(after.saved.hist,before.saved.hist);
+ assert.deepEqual(after.saved.extraCats,before.saved.extraCats);
+ assert.deepEqual(after.saved.items[3],{nome:'Rascunho persistencia QA',cat:'Papelaria',qtd:4,min:1});
+ assert.deepEqual(after.items,after.saved.items);assert.equal(after.fields[0],'');await p.waitText('#syncLabel','sincronizado');
+});
+scenario('cadastro pendente bloqueia repeticao e outras alteracoes locais ate confirmar',async p=>{
+ await cadastro(p,'Inclusao em espera QA');await p.fill('#cQtd','4');await p.fill('#cMin','1');
+ const before=await cadastroState(p);await p.driver.executeScript('window.__qaHoldNextWrite=true');
+ await p.click('button[onclick="addItem()"]');await p.waitText('button[onclick="addItem()"]','Adicionando...');
+ for(const id of ['cNome','cCat','cQtd','cMin'])assert.equal(await (await p.element('#'+id)).isEnabled(),false);
+ assert.equal(await (await p.element('button[onclick="addItem()"]')).isEnabled(),false);
+ assert.deepEqual(await cadastroState(p),before,'antes da confirmacao nao publica item na memoria nem no armazenamento');
+ await p.fill('#cCatNova','Categoria bloqueada QA');await p.click('button[onclick="addCat()"]');
+ await nav(p,'estoque');await p.click('button[onclick="window.removeItem(0)"]');
+ assert.equal(await p.driver.executeScript('return window.__qaWrites.length'),0);
+ assert.deepEqual(await p.driver.executeScript('return window.extraCats'),[]);
+ await p.driver.executeScript('window.__qaReleaseWrite()');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items.length===4'),10000);
+ await nav(p,'cadastro');await p.waitText('#cadTable','Inclusao em espera QA');
+ const after=await cadastroState(p);assert.equal(after.writes,1);assert.deepEqual(after.saved.items.slice(0,3),before.saved.items);
+ assert.deepEqual(after.saved.extraCats,before.saved.extraCats);assert.deepEqual(after.saved.hist,before.saved.hist);
+ assert.equal(await (await p.element('#cNome')).isEnabled(),true);
+});
+
+async function movementDraft(p,type,quantity){
+ await p.click('button[onclick="openMov()"]');await p.select('#mItem','Produto QA');
+ await p.fill('#mQtd',quantity);await p.fill('#mMotivo','Rascunho movimentacao QA');
+ if(type==='saida')await p.click('#btnSaida');
+}
+async function movementState(p){
+ return p.driver.executeScript(`return {saved:window.__qaData(),items:window.items,hist:window.hist,cats:window.extraCats,writes:window.__qaWrites.length,
+ fields:['mItem','mQtd','mMotivo'].map(id=>document.getElementById(id).value),
+ type:document.getElementById('btnSaida').className,modal:document.getElementById('modalOverlay').style.display}`);
+}
+for(const [type,quantity,expected] of [['entrada',3.5,13.5],['saida',2.5,7.5]]){
+ scenario('falha na '+type+' preserva saldo historico e rascunho e retry grava uma vez',async p=>{
+  await login(p);await movementDraft(p,type,quantity);const before=await movementState(p);
+  await p.driver.executeScript('window.__qaFailNextWrite=true');await p.click('button[onclick="confirmarMov()"]');await p.alert(/Erro ao salvar dados/);
+  await p.driver.wait(()=>p.driver.executeScript('return !document.getElementById("mQtd").disabled'),10000);
+  assert.deepEqual(await movementState(p),before);await p.waitText('#syncLabel','falha ao salvar');
+  assert.equal(await (await p.element('button[onclick="confirmarMov()"]')).isEnabled(),true);
+  await p.click('button[onclick="confirmarMov()"]');
+  await p.driver.wait(()=>p.driver.executeScript('return document.getElementById("modalOverlay").style.display==="none"'),10000);
+  const after=await filterState(p);assert.equal(after.writes,1);assert.equal(after.items[0].qtd,expected);
+  assert.deepEqual(after.items,after.saved.items);assert.deepEqual(after.hist,after.saved.hist);
+  assert.deepEqual(after.items.slice(1),before.items.slice(1));assert.deepEqual(after.saved.extraCats,before.saved.extraCats);
+  assert.equal(after.hist.length,before.hist.length+1);assert.deepEqual(after.hist.slice(1),before.hist);
+  assert.equal(after.hist[0].tipo,type);assert.equal(after.hist[0].qtd,quantity);assert.equal(after.hist[0].nome,'Produto QA');
+  assert.equal(after.hist[0].motivo,'Rascunho movimentacao QA');assert.equal(after.hist[0].cat,'Papelaria');await p.waitText('#syncLabel','sincronizado');
+ });
+}
+scenario('movimentacao em espera bloqueia formulario e repeticao sem publicar saldo antes da confirmacao',async p=>{
+ await login(p);await movementDraft(p,'saida',2.5);const before=await movementState(p);
+ await p.driver.executeScript('window.__qaHoldNextWrite=true');await p.click('button[onclick="confirmarMov()"]');await p.waitText('button[onclick="confirmarMov()"]','Gravando...');
+ for(const selector of ['#mItem','#mQtd','#mMotivo','#btnEntrada','#btnSaida','button[onclick="closeModal()"]','button[onclick="confirmarMov()"]']){
+  assert.equal(await (await p.element(selector)).isEnabled(),false);
+ }
+ assert.deepEqual(await movementState(p),before);
+ // Chamadas aos mesmos handlers públicos exercitam os guards durante a espera controlada.
+ await p.driver.executeScript('window.closeModal();window.openMov();window.setTipo("entrada");window.confirmarMov();');
+ assert.deepEqual(await movementState(p),before);
+ await p.driver.executeScript('window.__qaReleaseWrite()');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&document.getElementById("modalOverlay").style.display==="none"'),10000);
+ const after=await filterState(p);assert.equal(after.writes,1);assert.equal(after.items[0].qtd,7.5);assert.equal(after.hist.length,1);assert.equal(after.hist[0].tipo,'saida');
+ assert.deepEqual(after.items,after.saved.items);assert.deepEqual(after.hist,after.saved.hist);assert.deepEqual(after.items.slice(1),before.items.slice(1));
+ await p.click('button[onclick="openMov()"]');assert.equal(await (await p.element('#mQtd')).isEnabled(),true);
+ assert.equal(await (await p.element('button[onclick="confirmarMov()"]')).isEnabled(),true);
+ assert.equal(await (await p.element('#mQtd')).getAttribute('value'),'1');assert.equal(await (await p.element('#mMotivo')).getAttribute('value'),'');
+});
+
+scenario('remocao filtrada cancelada ou rejeitada preserva produto historico e permite retry',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'estoque');await p.fill('#eSearch','Zerado QA');
+ const button='#estoqueTable button[onclick="window.removeItem(2)"]',before=await filterState(p);
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Zerado QA']);
+ await p.click(button);const cancel=await p.driver.wait(until.alertIsPresent(),10000);assert.match(await cancel.getText(),/Remover "Zerado QA"/);await cancel.dismiss();
+ assert.deepEqual(await filterState(p),before);
+ await p.driver.executeScript('window.__qaFailNextWrite=true');await p.click(button);await p.alert(/Remover "Zerado QA"/);await p.alert(/Erro ao salvar dados/);
+ await p.driver.wait(async()=>(await p.element(button)).isEnabled(),10000);
+ assert.deepEqual(await filterState(p),before);assert.deepEqual(await productNames(p,'#estoqueTable'),['Zerado QA']);await p.waitText('#syncLabel','falha ao salvar');
+ await p.click(button);await p.alert(/Remover "Zerado QA"/);
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items.length===2'),10000);
+ const after=await filterState(p);assert.deepEqual(after.items,before.items.slice(0,2));assert.deepEqual(after.items,after.saved.items);
+ assert.deepEqual(after.hist,before.hist);assert.deepEqual(after.saved.hist,before.saved.hist);assert.deepEqual(after.saved.extraCats,before.saved.extraCats);
+ assert.equal(after.writes,1);assert.deepEqual(await rows(p,'#estoqueTable'),[]);await p.waitText('#estoqueTable','Nenhum produto encontrado.');
+ await clearSearch(p,'#eSearch');assert.deepEqual(await productNames(p,'#estoqueTable'),['Produto QA','Critico QA']);await kpis(p,['2','1','1','0']);
+});
+scenario('remocao no cadastro aguarda gravacao sem sumir da memoria e bloqueia interferencia',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'cadastro');await p.fill('#cNome','Rascunho mantido QA');await p.fill('#cQtd','4');await p.fill('#cMin','1');
+ const before=await cadastroState(p),button='#cadTable button[onclick="window.removeItem(0)"]';
+ await p.driver.executeScript('window.__qaHoldNextWrite=true');await p.click(button);await p.alert(/Remover "Produto QA"/);await p.waitText(button,'Removendo...');
+ const controls=await p.driver.findElements(By.css('#cadTable button[onclick^="window.removeItem("]'));
+ for(const control of controls)assert.equal(await control.isEnabled(),false);
+ assert.deepEqual(await cadastroState(p),before);
+ // Guards públicos locais durante a espera; não é concorrência real do Firestore.
+ await p.driver.executeScript('window.removeItem(1);window.addItem();window.addCat();window.openMov();');
+ assert.deepEqual(await cadastroState(p),before);assert.equal(await p.driver.executeScript('return document.getElementById("modalOverlay").style.display'), 'none');
+ await p.driver.executeScript('window.__qaReleaseWrite()');await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items.length===2'),10000);
+ const after=await cadastroState(p);assert.deepEqual(after.items,before.items.slice(1));assert.deepEqual(after.items,after.saved.items);
+ assert.deepEqual(after.saved.hist,before.saved.hist);assert.deepEqual(after.hist,before.hist);assert.deepEqual(after.saved.extraCats,before.saved.extraCats);
+ assert.deepEqual(after.fields,before.fields);assert.equal(after.writes,1);assert.deepEqual(await productNames(p,'#cadTable'),['Critico QA','Zerado QA']);
+ assert.equal(await (await p.element('#cadTable button[onclick="window.removeItem(0)"]')).isEnabled(),true);
+ await kpis(p,['2','0','1','1']);await nav(p,'estoque');assert.deepEqual(await productNames(p,'#estoqueTable'),['Critico QA','Zerado QA']);
+});
+
+async function categoryState(p){
+ return {...await cadastroState(p),...await p.driver.executeScript(`return {cats:window.extraCats,category:document.getElementById('cCatNova').value,
+ options:['cCat','eCat'].map(id=>[...document.getElementById(id).options].map(o=>o.value))}`)};
+}
+scenario('categoria rejeitada preserva rascunhos e opcoes e retry cria uma unica categoria',async p=>{
+ await cadastro(p,'Produto rascunho categoria QA');await p.fill('#cQtd','4');await p.fill('#cMin','2');await p.fill('#cCatNova','Categoria retry QA');
+ const before=await categoryState(p),button='button[onclick="addCat()"]';
+ await p.driver.executeScript('window.__qaFailNextWrite=true');await p.click(button);await p.alert(/Erro ao salvar dados/);
+ await p.driver.wait(async()=>(await p.element(button)).isEnabled(),10000);
+ assert.deepEqual(await categoryState(p),before);assert.equal(await (await p.element('#cCatNova')).isEnabled(),true);await p.waitText('#syncLabel','falha ao salvar');
+ await p.click(button);await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&!document.getElementById("cCatNova").disabled'),10000);
+ const saved=await categoryState(p);assert.deepEqual(saved.cats,['Categoria retry QA']);assert.deepEqual(saved.saved.extraCats,saved.cats);
+ assert.deepEqual(saved.items,before.items);assert.deepEqual(saved.hist,before.hist);assert.deepEqual(saved.saved.items,before.saved.items);assert.deepEqual(saved.saved.hist,before.saved.hist);
+ assert.deepEqual(saved.fields,before.fields);assert.equal(saved.category,'');assert.equal(saved.writes,1);
+ for(const options of saved.options)assert.equal(options.filter(c=>c==='Categoria retry QA').length,1);
+ await p.fill('#cCatNova','Categoria retry QA');const duplicate=await categoryState(p);await p.click(button);await p.alert(/Categoria ja existe/);
+ assert.deepEqual(await categoryState(p),duplicate);await p.waitText(button,'Criar categoria');
+});
+scenario('categoria em espera bloqueia repeticao e nao publica antes da confirmacao',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'cadastro');await p.fill('#cNome','Produto aguardando categoria QA');await p.select('#cCat','Papelaria');
+ await p.fill('#cQtd','4');await p.fill('#cMin','2');await p.fill('#cCatNova','Categoria espera QA');
+ const before=await categoryState(p),button='button[onclick="addCat()"]';
+ await p.driver.executeScript('window.__qaHoldNextWrite=true');await p.click(button);await p.waitText(button,'Criando...');
+ assert.equal(await (await p.element(button)).isEnabled(),false);assert.equal(await (await p.element('#cCatNova')).isEnabled(),false);
+ assert.deepEqual(await categoryState(p),before);
+ // Exercita somente guards públicos locais durante a espera do adaptador.
+ await p.driver.executeScript('window.addCat();window.addItem();window.removeItem(0);window.openMov();');
+ assert.deepEqual(await categoryState(p),before);assert.equal(await p.driver.executeScript('return document.getElementById("modalOverlay").style.display'),'none');
+ await p.driver.executeScript('window.__qaReleaseWrite()');await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&!document.getElementById("cCatNova").disabled'),10000);
+ const saved=await categoryState(p);assert.deepEqual(saved.cats,['Categoria espera QA']);assert.deepEqual(saved.saved.extraCats,saved.cats);
+ assert.deepEqual(saved.items,before.items);assert.deepEqual(saved.hist,before.hist);assert.deepEqual(saved.saved.items,before.saved.items);assert.deepEqual(saved.saved.hist,before.saved.hist);
+ assert.deepEqual(saved.fields,before.fields);assert.equal(saved.category,'');assert.equal(saved.writes,1);await p.waitText(button,'Criar categoria');
+ await p.select('#cCat','Categoria espera QA');assert.equal(await (await p.element('#cCat')).getAttribute('value'),'Categoria espera QA');
+ await nav(p,'estoque');await p.select('#eCat','Categoria espera QA');await p.waitText('#estoqueTable','Nenhum produto encontrado.');
+ assert.deepEqual((await filterState(p)).saved,saved.saved);assert.equal((await filterState(p)).writes,1);
+});
+
+async function emptyDashboard(p){
+ await kpis(p,['0','0','0','0']);
+ assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("#kpiGrid .kpi-bar-fill")].map(e=>e.style.width)'),['0%','0%','0%','0%']);
+ assert.equal(await p.driver.executeScript('return document.getElementById("alertBar").textContent'),'');
+ await p.waitText('#criticoCount','0 itens');await p.waitText('#criticoList','Nenhum item critico.');
+ await p.waitText('#catChartEmpty','Nenhum produto cadastrado.');
+ assert.equal(await (await p.driver.findElement(By.css('#catChartWrap'))).isDisplayed(),false);
+}
+scenario('remover ultimo produto zera dashboard e preserva historico anterior',async p=>{
+ await login(p,'/?qaHistory=dates');const before=await filterState(p);
+ await nav(p,'cadastro');
+ for(const name of ['Produto QA','Critico QA','Zerado QA']){
+  await p.click('#cadTable button[onclick="window.removeItem(0)"]');await p.alert(new RegExp('Remover "'+name+'"'));
+  await p.driver.wait(()=>p.driver.executeScript('return window.items.length===arguments[0]',3-['Produto QA','Critico QA','Zerado QA'].indexOf(name)-1),5000);
+ }
+ const saved=await filterState(p);assert.deepEqual(saved.items,[]);assert.deepEqual(saved.saved.items,[]);
+ assert.deepEqual(saved.hist,before.hist);assert.deepEqual(saved.saved.hist,before.saved.hist);assert.deepEqual(saved.saved.extraCats,before.saved.extraCats);assert.equal(saved.writes,3);
+ await nav(p,'dashboard');await emptyDashboard(p);
+ await p.waitText('#recentHist','Fevereiro QA');await p.waitText('#recentHist','Legado QA');
+ for(const [page,table,message]of [['estoque','#estoqueTable','Nenhum produto encontrado.'],['reposicao','#reposTable','Nenhum item precisa de reposicao.'],['pedido','#pedidoTable','Nenhum item precisa de reposicao']]){
+  await nav(p,page);await p.waitText(table,message);
+ }
+ await nav(p,'dashboard');await emptyDashboard(p);assert.deepEqual(await filterState(p),saved);
+});
+scenario('dashboard inicia vazio sem semear e volta a mostrar produto apos cadastro',async p=>{
+ await p.open();
+ await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,{items:[],hist:[],extraCats:['Categoria Vazia QA']})).then(()=>done(),e=>done(String(e)));`);
+ await p.fill('#loginEmail','qa@example.test');await p.fill('#loginPassword','SenhaQA123!');await p.click('#btnLogin');
+ await p.waitText('#sideUserName','qa@example.test');await emptyDashboard(p);await p.waitText('#recentHist','Sem movimentacoes registradas.');
+ const empty=await filterState(p);assert.deepEqual(empty.items,[]);assert.deepEqual(empty.saved,{items:[],hist:[],extraCats:['Categoria Vazia QA']});assert.equal(empty.writes,1,'somente preparacao da fixture, sem seed ou escrita ao consultar');
+ await nav(p,'cadastro');await p.fill('#cNome','Retorno QA');await p.select('#cCat','Categoria Vazia QA');await p.fill('#cQtd','4');await p.fill('#cMin','1');
+ await p.click('button[onclick="addItem()"]');await p.waitText('#cadTable','Retorno QA');
+ await nav(p,'dashboard');await kpis(p,['1','1','0','0']);
+ assert.equal(await (await p.driver.findElement(By.css('#catChartEmpty'))).isDisplayed(),false);
+ assert.equal(await (await p.element('#catChartWrap')).isDisplayed(),true);
+ assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("#kpiGrid .kpi-bar-fill")].map(e=>e.style.width)'),['100%','100%','0%','0%']);
+ const saved=await filterState(p);assert.deepEqual(saved.items,[{nome:'Retorno QA',cat:'Categoria Vazia QA',qtd:4,min:1}]);assert.deepEqual(saved.saved.items,saved.items);
+ assert.deepEqual(saved.hist,[]);assert.deepEqual(saved.saved.extraCats,empty.saved.extraCats);assert.equal(saved.writes,2);
+});
+
+async function minimumPrompt(p,selector,value){
+ await p.click(selector);await p.alert(/Estoque minimo de/,value);
+}
+async function expectMinimumState(p,before,index,min,writes){
+ const after=await filterState(p);
+ const expected=before.items.map((item,i)=>i===index?{...item,min}:item);
+ assert.deepEqual(after.items,expected);assert.deepEqual(after.saved.items,expected);
+ assert.deepEqual(after.hist,before.hist);assert.deepEqual(after.saved.hist,before.saved.hist);
+ assert.deepEqual(after.saved.extraCats,before.saved.extraCats);assert.equal(after.writes,writes);
+ return after;
+}
+scenario('editar minimo pelas tabelas recalcula reposicao pedido e indicadores sem movimentar saldo',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'estoque');await p.fill('#eSearch','Critico QA');await p.select('#eStatus','repor');
+ const before=await filterState(p);assert.deepEqual(await productNames(p,'#estoqueTable'),['Critico QA']);
+ await minimumPrompt(p,'#estoqueTable button[onclick="window.editMinimum(1)"]','0');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items[1].min===0'),10000);
+ const zero=await expectMinimumState(p,before,1,0,1);await p.waitText('#estoqueTable','Nenhum produto encontrado.');
+ assert.equal(await (await p.element('#eSearch')).getAttribute('value'),'Critico QA');assert.equal(await (await p.element('#eStatus')).getAttribute('value'),'repor');
+ await nav(p,'dashboard');await kpis(p,['3','2','0','1']);
+ await nav(p,'reposicao');assert.deepEqual(await productNames(p,'#reposTable'),['Zerado QA']);
+ await nav(p,'pedido');assert.deepEqual(await productNames(p,'#pedidoTable'),['Zerado QA']);
+ await nav(p,'cadastro');await minimumPrompt(p,'#cadTable button[onclick="window.editMinimum(1)"]','1.5');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===2&&window.items[1].min===1.5'),10000);
+ const fraction=await expectMinimumState(p,zero,1,1.5,2);
+ await nav(p,'dashboard');await kpis(p,['3','1','1','1']);
+ await nav(p,'reposicao');assert.deepEqual(await productNames(p,'#reposTable'),['Zerado QA','Critico QA']);
+ const row=await p.driver.findElement(By.xpath('//*[@id="reposTable"]//tr[td[1]="Critico QA"]'));
+ assert.deepEqual(await Promise.all((await row.findElements(By.css('td'))).map(e=>e.getText())),['Critico QA','Papelaria','1','1.5','0.5','Repor']);
+ await nav(p,'pedido');
+ const order=await p.driver.findElement(By.xpath('//*[@id="pedidoTable"]//tr[td[1]="Critico QA"]'));
+ assert.deepEqual(await Promise.all((await order.findElements(By.css('td'))).map(e=>e.getText())),['Critico QA','Papelaria','1','1.5','3','Repor']);
+ assert.deepEqual(await filterState(p),fraction);
+});
+scenario('minimo cancelado igual vazio negativo ou invalido nao grava e mantem dados',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'cadastro');const before=await filterState(p),button='#cadTable button[onclick="window.editMinimum(0)"]';
+ await p.click(button);const cancel=await p.driver.wait(until.alertIsPresent(),10000);assert.match(await cancel.getText(),/Produto QA/);await cancel.dismiss();
+ assert.deepEqual(await filterState(p),before);
+ await p.click(button);await p.alert(/Estoque minimo de/);assert.deepEqual(await filterState(p),before);
+ for(const invalid of ['','   ','-1','NaN','Infinity','1.5abc','1,5']){
+  await minimumPrompt(p,button,invalid);await p.alert(/estoque minimo valido/);
+  assert.deepEqual(await filterState(p),before);assert.equal(await (await p.element(button)).isEnabled(),true);
+ }
+ await minimumPrompt(p,button,' 12 ');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items[0].min===12'),10000);
+ await expectMinimumState(p,before,0,12,1);
+});
+scenario('minimo rejeitado permite retry e espera bloqueia repeticao sem publicar antes de confirmar',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'estoque');const before=await filterState(p),button='#estoqueTable button[onclick="window.editMinimum(0)"]';
+ await p.driver.executeScript('window.__qaFailNextWrite=true');await minimumPrompt(p,button,'12');await p.alert(/Erro ao salvar dados/);
+ await p.driver.wait(async()=>(await p.element(button)).isEnabled(),10000);
+ assert.deepEqual(await filterState(p),before);await p.waitText('#syncLabel','falha ao salvar');
+ await p.driver.executeScript('window.__qaHoldNextWrite=true');await minimumPrompt(p,button,'12');await p.waitText(button,'Gravando...');
+ assert.deepEqual(await filterState(p),before);
+ assert.equal(await p.driver.executeScript('return [...document.querySelectorAll("button")].filter(e=>e.getAttribute("onclick")?.startsWith("window.editMinimum(")).every(e=>e.disabled)'),true);
+ // Guards locais durante a espera do adaptador; não é concorrência Firestore real.
+ await p.driver.executeScript('window.editMinimum(2);window.removeItem(0);window.addItem();window.addCat();window.openMov();');
+ assert.deepEqual(await filterState(p),before);
+ assert.equal(await p.driver.executeScript('return document.getElementById("modalOverlay").style.display'),'none');
+ await p.driver.executeScript('window.__qaReleaseWrite()');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items[0].min===12'),10000);
+ await expectMinimumState(p,before,0,12,1);await p.waitText('#syncLabel','sincronizado');
+ assert.equal(await (await p.element(button)).isEnabled(),true);
 });
