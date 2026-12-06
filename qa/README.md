@@ -31,3 +31,6 @@ QA-EST-006: total vigente 28 Selenium (26 anteriores + dois). Falha mantém cate
 
 ## Configurar mínimo de produto existente
 Produtos e Cadastro oferecem Minimo, com o valor atual em diálogo nativo. Aceita zero/frações não negativas (ponto decimal), sem alterar saldo ou histórico. Cancelar/igual/inválido não grava; falha conserva o mínimo anterior e libera retry, que exige informar novamente. Três Selenium novos: tabela filtrada/Cadastro com reposição/pedido/KPIs; cancelamento/valores inválidos; rejeição/espera/bloqueio e confirmação. Total previsto: 33, com os 30 anteriores intactos e adaptadores/dependências preservados. Critérios e limites em KNOWN_ISSUES.md; resultado integral/logs no Actions/PR #2. Não é integração Firestore real.
+
+## Busca sem acentos
+35 Selenium previstos: 33 anteriores e dois novos de busca normalizada em Produtos/Movimentações. Verificam caixa/acentos compostos e decompostos/bordas, filtros combinados, datas/erro de período, resultado vazio e limpeza, com grafia/estado/gravações preservados. Preparação fictícia usa a API do adaptador existente; suporte, fixtures gerais e dependências intactos. Não é integração Firestore real. Critérios/limites em KNOWN_ISSUES.md e resultado integral/logs no Actions/PR #2.

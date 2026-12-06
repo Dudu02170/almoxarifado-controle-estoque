@@ -765,15 +765,19 @@ for(const id of ['hInicio','hFim']){
   document.getElementById(id).addEventListener('change',renderHist);
 }
 
+function normalizarBusca(value){
+  return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+}
+
 function renderEstoque(){
   const items=window.items;
-  const search=(document.getElementById('eSearch')?.value||'').toLowerCase();
+  const search=normalizarBusca(document.getElementById('eSearch')?.value);
   const selCat=document.getElementById('eCat')?.value||'';
   const selSt=document.getElementById('eStatus')?.value||'';
   const filtered=items.filter(i=>{
     if(selCat&&i.cat!==selCat)return false;
     if(selSt&&st(i)!==selSt)return false;
-    if(search&&!i.nome.toLowerCase().includes(search))return false;
+    if(search&&!normalizarBusca(i.nome).includes(search))return false;
     return true;
   });
   document.getElementById('estoqueTable').innerHTML=filtered.length===0
@@ -803,7 +807,7 @@ function dataHistISO(value){
 
 function renderHist(){
   const hist=window.hist;
-  const search=(document.getElementById('hSearch')?.value||'').toLowerCase();
+  const search=normalizarBusca(document.getElementById('hSearch')?.value);
   const selTipo=document.getElementById('hTipo')?.value||'';
   const inicio=document.getElementById('hInicio').value;
   const fim=document.getElementById('hFim').value;
@@ -813,7 +817,7 @@ function renderHist(){
   }
   const filtered=hist.filter(h=>{
     if(selTipo&&h.tipo!==selTipo)return false;
-    if(search&&!h.nome.toLowerCase().includes(search))return false;
+    if(search&&!normalizarBusca(h.nome).includes(search))return false;
     if(inicio||fim){
       const date=dataHistISO(h.data);
       if(!date||(inicio&&date<inicio)||(fim&&date>fim))return false;

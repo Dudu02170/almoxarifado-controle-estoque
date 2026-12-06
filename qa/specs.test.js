@@ -522,3 +522,55 @@ scenario('minimo rejeitado permite retry e espera bloqueia repeticao sem publica
  await expectMinimumState(p,before,0,12,1);await p.waitText('#syncLabel','sincronizado');
  assert.equal(await (await p.element(button)).isEnabled(),true);
 });
+
+async function accentedStockFixture(p){
+ await login(p);
+ const fixture={
+  items:[
+   {nome:'Açúcar QA',cat:'Papelaria',qtd:10,min:2,origemQA:'preservar'},
+   {nome:'Ac\u0327u\u0301car Cristal QA',cat:'Producao',qtd:1,min:3},
+   {nome:'Produto QA',cat:'Papelaria',qtd:0,min:2}
+  ],
+  hist:[
+   {nome:'Açúcar QA',cat:'Papelaria',tipo:'entrada',qtd:4,motivo:'Recebimento QA',data:'31/01/2026'},
+   {nome:'Ac\u0327u\u0301car Cristal QA',cat:'Producao',tipo:'saida',qtd:1,motivo:'Consumo QA',data:'15/01/2026'},
+   {nome:'Produto QA',cat:'Papelaria',tipo:'entrada',qtd:1,motivo:'Fevereiro QA',data:'01/02/2026'},
+   {nome:'Açúcar QA',cat:'Papelaria',tipo:'entrada',qtd:1,motivo:'Legado QA',data:'Sem data'}
+  ],extraCats:[],metadataQA:'Não normalizar dados'
+ };
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,arguments[0])).then(()=>done('ok'),e=>done(String(e)));`,fixture);
+ assert.equal(result,'ok');return fixture;
+}
+scenario('busca de produtos ignora acentos e bordas preservando grafia categoria status e dados',async p=>{
+ const fixture=await accentedStockFixture(p);await nav(p,'estoque');const before=await filterState(p);
+ const names=fixture.items.map(i=>i.nome);
+ for(const query of ['  ACUCAR  ','açúcar','AC\u0327U\u0301CAR']){
+  await p.fill('#eSearch',query);assert.deepEqual(await productNames(p,'#estoqueTable'),names.slice(0,2));
+ }
+ await p.select('#eCat','Producao');await p.select('#eStatus','repor');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),[names[1]]);
+ await p.select('#eStatus','ok');assert.deepEqual(await rows(p,'#estoqueTable'),[]);
+ await p.waitText('#estoqueTable','Nenhum produto encontrado.');
+ await p.select('#eCat','');await p.select('#eStatus','');await p.fill('#eSearch',' cristal ');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),[names[1]]);
+ await p.fill('#eSearch','<b>');assert.deepEqual(await rows(p,'#estoqueTable'),[]);
+ await p.fill('#eSearch','   ');assert.deepEqual(await productNames(p,'#estoqueTable'),names);
+ await clearSearch(p,'#eSearch');assert.deepEqual(await productNames(p,'#estoqueTable'),names);
+ assert.deepEqual(await filterState(p),before);
+ assert.deepEqual(before.saved,fixture,'Consulta não normaliza grafia nem regrava metadados da fixture');
+});
+scenario('busca normalizada do historico combina tipo periodo e erro de intervalo sem gravar',async p=>{
+ const fixture=await accentedStockFixture(p);await nav(p,'movimentacoes');const before=await filterState(p),all=await rows(p,'#histTable');
+ await p.fill('#hSearch','  ACUCAR  ');
+ assert.deepEqual(await productNames(p,'#histTable',2),[fixture.items[0].nome,fixture.items[1].nome,fixture.items[0].nome]);
+ await period(p,'2026-01-01','2026-01-31');assert.deepEqual(await historyDates(p),['31/01/2026','15/01/2026']);
+ await p.select('#hTipo','saida');await p.fill('#hSearch','açúcar');
+ assert.deepEqual(await historyDates(p),['15/01/2026']);
+ await p.fill('#hSearch','AC\u0327U\u0301CAR');assert.deepEqual(await historyDates(p),['15/01/2026']);
+ await period(p,'2026-02-01','2026-01-01');await p.waitText('#histTable [role="alert"]','A data inicial deve ser anterior ou igual a data final.');
+ await period(p,'2026-01-15','2026-01-15');assert.deepEqual(await historyDates(p),['15/01/2026']);
+ await p.fill('#hSearch','sem correspondencia QA');assert.deepEqual(await rows(p,'#histTable'),[]);
+ await p.select('#hTipo','');await period(p,'','');await p.fill('#hSearch','   ');
+ assert.deepEqual(await rows(p,'#histTable'),all);await clearSearch(p,'#hSearch');
+ assert.deepEqual(await filterState(p),before);
+});

@@ -7,6 +7,7 @@ Sistema web de almoxarifado para uma indústria controlar materiais de escritór
 ## Funcionalidades
 
 - **Dashboard** com totais, itens críticos, últimas movimentações e gráfico de itens por categoria (Chart.js).
+- **Busca por nome:** Produtos e Movimentações aceitam consultas com ou sem acentos e ignoram espaços nas bordas, preservando a grafia original e os demais filtros.
 - **Produtos** com busca e filtros por categoria e por situação: **OK**, **Repor** (abaixo do mínimo) e **Zerado**.
 - **Movimentações** de entrada e saída com motivo e histórico filtrável por produto, tipo e período (datas inicial/final inclusivas).
 - **Preservação na gravação:** cadastro e movimentações só publicam os dados após confirmação. Falha mantém o rascunho para nova tentativa; durante o envio, a ação fica bloqueada contra repetição local.
