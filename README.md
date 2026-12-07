@@ -9,7 +9,7 @@ Sistema web de almoxarifado para uma indústria controlar materiais de escritór
 - **Dashboard** com totais, itens críticos, últimas movimentações e gráfico de itens por categoria (Chart.js).
 - **Busca por nome:** Produtos e Movimentações aceitam consultas com ou sem acentos e ignoram espaços nas bordas, preservando a grafia original e os demais filtros.
 - **Produtos** com busca e filtros por categoria e por situação: **OK**, **Repor** (abaixo do mínimo) e **Zerado**.
-- **Movimentações** de entrada e saída com motivo e histórico filtrável por produto, tipo e período (datas inicial/final inclusivas).
+- **Movimentações** de entrada e saída com motivo e histórico filtrável por produto, categoria, tipo e período (datas inicial/final inclusivas).
 - **Preservação na gravação:** cadastro e movimentações só publicam os dados após confirmação. Falha mantém o rascunho para nova tentativa; durante o envio, a ação fica bloqueada contra repetição local.
 - **Reposição:** lista automática dos itens abaixo do estoque mínimo, com quantidade sugerida (dobro do mínimo).
 - **Pedido de compra** pronto para imprimir ou enviar por e-mail (EmailJS).
@@ -39,3 +39,5 @@ A remoção de produtos exige confirmação e só altera a lista visível após 
 Criar categoria também aguarda a confirmação da gravação. Falha preserva o nome digitado, as opções existentes e o rascunho do produto; permite nova tentativa. Durante o envio, o campo e o botão de categoria ficam bloqueados.
 
 Com o estoque vazio, o dashboard mostra indicadores zerados e informa que não há produtos cadastrados. Remover o último produto limpa os alertas e o gráfico anteriores, preservando o histórico. Cadastrar um novo produto recompõe o painel.
+
+O filtro de categoria das Movimentações usa as categorias presentes no próprio histórico, incluindo produtos removidos. Mantém a seleção entre consultas e atualizações enquanto ela existir; se a categoria desaparecer do histórico, volta a Todas as categorias sem limpar os demais filtros. Consultar não grava dados.

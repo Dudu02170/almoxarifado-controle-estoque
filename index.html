@@ -318,6 +318,7 @@ tr:hover td{background:#FAFBFE}
           <span class="table-title">Historico de movimentacoes</span>
           <div class="table-filters">
             <input type="text" placeholder="Buscar..." id="hSearch">
+            <select id="hCat" aria-label="Categoria do historico"><option value="">Todas as categorias</option></select>
             <select id="hTipo">
               <option value="">Todos</option>
               <option value="entrada">Entradas</option>
@@ -760,6 +761,7 @@ document.getElementById('eCat').addEventListener('change',renderEstoque);
 document.getElementById('eStatus').addEventListener('change',renderEstoque);
 document.getElementById('hSearch').addEventListener('input',renderHist);
 document.getElementById('hTipo').addEventListener('change',renderHist);
+document.getElementById('hCat').addEventListener('change',renderHist);
 for(const id of ['hInicio','hFim']){
   document.getElementById(id).addEventListener('input',renderHist);
   document.getElementById(id).addEventListener('change',renderHist);
@@ -807,6 +809,13 @@ function dataHistISO(value){
 
 function renderHist(){
   const hist=window.hist;
+  // As categorias vêm do histórico, mesmo quando o produto já foi removido.
+  const categorySelect=document.getElementById('hCat');
+  const previousCategory=categorySelect.value;
+  const categories=[...new Set(hist.map(h=>h.cat).filter(cat=>typeof cat==='string'&&cat))].sort();
+  categorySelect.replaceChildren(new Option('Todas as categorias',''),...categories.map(cat=>new Option(cat,cat)));
+  categorySelect.value=categories.includes(previousCategory)?previousCategory:'';
+  const selCat=categorySelect.value;
   const search=normalizarBusca(document.getElementById('hSearch')?.value);
   const selTipo=document.getElementById('hTipo')?.value||'';
   const inicio=document.getElementById('hInicio').value;
@@ -816,6 +825,7 @@ function renderHist(){
     return;
   }
   const filtered=hist.filter(h=>{
+    if(selCat&&h.cat!==selCat)return false;
     if(selTipo&&h.tipo!==selTipo)return false;
     if(search&&!normalizarBusca(h.nome).includes(search))return false;
     if(inicio||fim){

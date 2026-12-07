@@ -574,3 +574,46 @@ scenario('busca normalizada do historico combina tipo periodo e erro de interval
  assert.deepEqual(await rows(p,'#histTable'),all);await clearSearch(p,'#hSearch');
  assert.deepEqual(await filterState(p),before);
 });
+
+scenario('categoria do historico combina busca tipo e periodo e permanece apos remover produto',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'movimentacoes');const before=await filterState(p),all=await rows(p,'#histTable');
+ const options=()=>p.driver.executeScript('return [...document.getElementById("hCat").options].map(o=>({value:o.value,text:o.textContent}))');
+ assert.deepEqual(await options(),[{value:'',text:'Todas as categorias'},{value:'Papelaria',text:'Papelaria'},{value:'Producao',text:'Producao'}]);
+ await p.select('#hCat','Papelaria');assert.deepEqual(await historyDates(p),['31/01/2026','15/01/2026','01/01/2026','31/12/2025','Sem data']);
+ await p.fill('#hSearch','  PRODUTO QA  ');await p.select('#hTipo','entrada');await period(p,'2026-01-01','2026-01-31');
+ assert.deepEqual(await historyDates(p),['31/01/2026']);
+ await period(p,'2026-02-01','2026-01-01');await p.waitText('#histTable [role="alert"]','A data inicial deve ser anterior ou igual a data final.');
+ assert.equal(await (await p.element('#hCat')).getAttribute('value'),'Papelaria');
+ await period(p,'','');await p.select('#hTipo','');await clearSearch(p,'#hSearch');await p.select('#hCat','Producao');
+ assert.deepEqual(await historyDates(p),['01/02/2026']);assert.deepEqual(await productNames(p,'#histTable',2),['Zerado QA']);
+ await nav(p,'estoque');await nav(p,'movimentacoes');assert.equal(await (await p.element('#hCat')).getAttribute('value'),'Producao');
+ assert.deepEqual(await filterState(p),before,'Consultar categorias não grava ou modifica dados');
+ await nav(p,'cadastro');await p.click('#cadTable button[onclick="window.removeItem(2)"]');await p.alert(/Remover "Zerado QA"/);
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items.length===2'),10000);
+ await nav(p,'movimentacoes');assert.equal(await (await p.element('#hCat')).getAttribute('value'),'Producao');
+ assert.deepEqual(await historyDates(p),['01/02/2026']);assert.deepEqual(await options(),[{value:'',text:'Todas as categorias'},{value:'Papelaria',text:'Papelaria'},{value:'Producao',text:'Producao'}]);
+ const removed=await filterState(p);assert.deepEqual(removed.hist,before.hist);assert.deepEqual(removed.saved.hist,before.saved.hist);assert.equal(removed.writes,1);
+ await p.select('#hCat','');assert.deepEqual(await rows(p,'#histTable'),all);assert.deepEqual(await filterState(p),removed);
+});
+scenario('categorias historicas acompanham snapshot preservam escolha valida e liberam categoria ausente',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'movimentacoes');await p.select('#hCat','Papelaria');await p.select('#hTipo','entrada');await p.fill('#hSearch','Produto');await period(p,'2026-01-01','2026-01-31');
+ const before=await filterState(p),literal='Categoria "QA" & arquivo';
+ const apply=async fixture=>{
+  const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,arguments[0])).then(()=>done('ok'),e=>done(String(e)));`,fixture);
+  assert.equal(result,'ok');
+ };
+ const fixture={...before.saved,hist:[{tipo:'entrada',nome:'Produto historico QA',cat:literal,qtd:2,motivo:'Arquivo QA',data:'20/01/2026'},...before.hist]};
+ await apply(fixture);assert.equal(await (await p.element('#hCat')).getAttribute('value'),'Papelaria');assert.deepEqual(await historyDates(p),['31/01/2026']);
+ const options=await p.driver.executeScript('return [...document.getElementById("hCat").options].map(o=>({value:o.value,text:o.textContent}))');
+ assert.deepEqual(options.find(o=>o.value===literal),{value:literal,text:literal});
+ const snap=await filterState(p);assert.deepEqual(snap.saved,fixture);assert.equal(snap.writes,before.writes+1);
+ await p.select('#hCat',literal);assert.deepEqual(await historyDates(p),['20/01/2026']);assert.deepEqual(await filterState(p),snap);
+ const next={...fixture,hist:fixture.hist.filter(h=>h.cat!==literal)};
+ await apply(next);assert.equal(await (await p.element('#hCat')).getAttribute('value'),'');
+ assert.equal(await (await p.element('#hSearch')).getAttribute('value'),'Produto');assert.equal(await (await p.element('#hTipo')).getAttribute('value'),'entrada');
+ assert.equal(await (await p.element('#hInicio')).getAttribute('value'),'2026-01-01');assert.equal(await (await p.element('#hFim')).getAttribute('value'),'2026-01-31');
+ assert.deepEqual(await historyDates(p),['31/01/2026']);
+ assert.equal(await p.driver.executeScript('return [...document.getElementById("hCat").options].some(o=>o.value===arguments[0])',literal),false);
+ const saved=await filterState(p);assert.deepEqual(saved.saved,next);assert.equal(saved.writes,before.writes+2);
+ await p.select('#hCat','Producao');await p.waitText('#histTable','Nenhuma movimentacao encontrada.');assert.deepEqual(await filterState(p),saved);
+});

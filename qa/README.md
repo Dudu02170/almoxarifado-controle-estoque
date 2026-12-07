@@ -34,3 +34,6 @@ Produtos e Cadastro oferecem Minimo, com o valor atual em diálogo nativo. Aceit
 
 ## Busca sem acentos
 35 Selenium previstos: 33 anteriores e dois novos de busca normalizada em Produtos/Movimentações. Verificam caixa/acentos compostos e decompostos/bordas, filtros combinados, datas/erro de período, resultado vazio e limpeza, com grafia/estado/gravações preservados. Preparação fictícia usa a API do adaptador existente; suporte, fixtures gerais e dependências intactos. Não é integração Firestore real. Critérios/limites em KNOWN_ISSUES.md e resultado integral/logs no Actions/PR #2.
+
+## Categoria no histórico
+37 Selenium previstos: 35 anteriores intactos e dois novos combinando categoria/nome/tipo/período, erro de intervalo, navegação e categoria de produto removido. Snapshots fictícios conferem opção literal, preservação da seleção válida e liberação da categoria ausente sem limpar os demais filtros. Comparam estado e gravações completos, descontando somente preparação e remoção explícitas. Adaptadores, suporte e dependências preservados; Firestore em memória, sem integração real. Critérios em KNOWN_ISSUES.md; resultado/logs no Actions/PR #2.
