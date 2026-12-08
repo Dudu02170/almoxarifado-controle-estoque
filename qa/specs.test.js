@@ -617,3 +617,55 @@ scenario('categorias historicas acompanham snapshot preservam escolha valida e l
  const saved=await filterState(p);assert.deepEqual(saved.saved,next);assert.equal(saved.writes,before.writes+2);
  await p.select('#hCat','Producao');await p.waitText('#histTable','Nenhuma movimentacao encontrada.');assert.deepEqual(await filterState(p),saved);
 });
+
+scenario('seletores de categoria preservam texto literal e selecao valida sem gravar consulta',async p=>{
+ await login(p);const initial=await filterState(p);
+ const literal='Categoria <b>QA</b> & "Equipe"',extra='Extra &lt;QA&gt;';
+ const fixture={...initial.saved,items:initial.items.map((item,index)=>index===0?{...item,cat:literal}:item),extraCats:[extra]};
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,arguments[0])).then(()=>done('ok'),e=>done(String(e)));`,fixture);
+ assert.equal(result,'ok');const before=await filterState(p);
+ const options=id=>p.driver.executeScript('return [...document.getElementById(arguments[0]).options].map(o=>({value:o.value,text:o.textContent,children:o.children.length}))',id);
+ for(const id of ['eCat','cCat']){
+  const values=await options(id);
+  assert.deepEqual(values.find(o=>o.value===literal),{value:literal,text:literal,children:0});
+  assert.deepEqual(values.find(o=>o.value===extra),{value:extra,text:extra,children:0});
+ }
+ await nav(p,'estoque');await p.select('#eCat',literal);
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Produto QA']);
+ await nav(p,'cadastro');await p.select('#cCat',extra);
+ await nav(p,'estoque');
+ assert.equal(await (await p.element('#eCat')).getAttribute('value'),literal);
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Produto QA']);
+ await nav(p,'cadastro');assert.equal(await (await p.element('#cCat')).getAttribute('value'),extra);
+ assert.deepEqual(await filterState(p),before);
+ const next={...fixture,extraCats:[]};
+ const changed=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,arguments[0])).then(()=>done('ok'),e=>done(String(e)));`,next);
+ assert.equal(changed,'ok');assert.equal(await (await p.element('#cCat')).getAttribute('value'),'');
+ assert.equal(await p.driver.executeScript('return document.getElementById("eCat").value'),literal);
+ const received=await filterState(p);assert.equal(received.writes,before.writes+1);assert.deepEqual(received.saved,next);
+ await nav(p,'estoque');assert.deepEqual(await productNames(p,'#estoqueTable'),['Produto QA']);assert.deepEqual(await filterState(p),received);
+});
+scenario('produto com marcacao e entidade literal continua selecionavel e movimenta somente seu saldo',async p=>{
+ await login(p);const initial=await filterState(p);
+ const name='Produto <qa> & "Teste" &lt;arquivo&gt;',category='Categoria &lt;QA&gt;';
+ const fixture={...initial.saved,items:initial.items.map((item,index)=>index===0?{...item,nome:name,cat:category}:item)};
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,arguments[0])).then(()=>done('ok'),e=>done(String(e)));`,fixture);
+ assert.equal(result,'ok');const before=await filterState(p);
+ await p.click('button[onclick="openMov()"]');await p.select('#mItem',name);
+ assert.equal(await (await p.element('#mItem')).getAttribute('value'),name);
+ assert.deepEqual(await p.driver.executeScript('return [...document.getElementById("mItem").options].filter(o=>o.value===arguments[0]).map(o=>({value:o.value,text:o.textContent,children:o.children.length}))',name),[{value:name,text:name,children:0}]);
+ await p.waitText('#saldoInfo','Saldo atual: 10 unidades');
+ await p.click('button[onclick="closeModal()"]');assert.deepEqual(await filterState(p),before);
+ await movement(p,2,'entrada',name);
+ await p.driver.wait(()=>p.driver.executeScript('return window.items[0].qtd===12&&document.getElementById("modalOverlay").style.display==="none"'),10000);
+ const saved=await filterState(p);
+ assert.deepEqual(saved.items,[{...before.items[0],qtd:12},...before.items.slice(1)]);
+ assert.deepEqual(saved.saved.items,saved.items);assert.deepEqual(saved.hist.slice(1),before.hist);
+ assert.equal(saved.hist[0].nome,name);assert.equal(saved.hist[0].cat,category);assert.equal(saved.hist[0].qtd,2);
+ assert.equal(saved.hist[0].tipo,'entrada');assert.equal(saved.hist[0].motivo,'Movimento QA');
+ assert.deepEqual(saved.saved.hist,saved.hist);assert.equal(saved.writes,before.writes+1);
+ await p.click('button[onclick="openMov()"]');assert.equal(await (await p.element('#mItem')).getAttribute('value'),name);
+ await p.select('#mItem','Critico QA');await p.select('#mItem',name);
+ await p.waitText('#saldoInfo','Saldo atual: 12 unidades');
+ await p.click('button[onclick="closeModal()"]');assert.deepEqual(await filterState(p),saved);
+});

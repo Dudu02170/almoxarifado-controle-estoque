@@ -747,12 +747,16 @@ function renderDash(){
 
 function populateCatFilters(){
   const cats=allCats();
-  const eCat=document.getElementById('eCat');
-  if(eCat){const v=eCat.value;eCat.innerHTML='<option value="">Todas categorias</option>'+cats.map(c=>`<option${c===v?' selected':''}>${c}</option>`).join('');}
-  const cCat=document.getElementById('cCat');
-  if(cCat){const v=cCat.value;cCat.innerHTML='<option value="">Selecione...</option>'+cats.map(c=>`<option${c===v?' selected':''}>${c}</option>`).join('');}
-  const mItem=document.getElementById('mItem');
-  if(mItem){const v=mItem.value;mItem.innerHTML='<option value="">Selecione o produto...</option>'+window.items.map(i=>`<option${i.nome===v?' selected':''}>${i.nome}</option>`).join('');}
+  const populate=(id,placeholder,values)=>{
+    const select=document.getElementById(id);
+    if(!select)return;
+    const current=select.value;
+    select.replaceChildren(new Option(placeholder,''),...values.map(value=>new Option(value,value)));
+    select.value=values.includes(current)?current:'';
+  };
+  populate('eCat','Todas categorias',cats);
+  populate('cCat','Selecione...',cats);
+  populate('mItem','Selecione o produto...',window.items.map(item=>item.nome));
 }
 
 // Os filtros chamam funções locais ao módulo, sem callbacks inline no HTML.

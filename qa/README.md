@@ -37,3 +37,6 @@ Produtos e Cadastro oferecem Minimo, com o valor atual em diálogo nativo. Aceit
 
 ## Categoria no histórico
 37 Selenium previstos: 35 anteriores intactos e dois novos combinando categoria/nome/tipo/período, erro de intervalo, navegação e categoria de produto removido. Snapshots fictícios conferem opção literal, preservação da seleção válida e liberação da categoria ausente sem limpar os demais filtros. Comparam estado e gravações completos, descontando somente preparação e remoção explícitas. Adaptadores, suporte e dependências preservados; Firestore em memória, sem integração real. Critérios em KNOWN_ISSUES.md; resultado/logs no Actions/PR #2.
+
+## Opções literais de categoria/produto (QA-EST-008)
+39 Selenium previstos: dois novos preservam tags/aspas/entidades em value/rótulo dos seletores, seleção entre telas/snapshots e reset de opção removida. Movimentação seleciona nome literal e altera somente saldo/histórico esperado; consultas/cancelamento não gravam. Mantém os 37 anteriores, suporte, fixture geral e adaptador. Escopo somente seletores, não tabelas/relatórios; Firebase é memória. Resultado/logs integrais no Actions/PR #2 e critérios em KNOWN_ISSUES.md.

@@ -41,3 +41,5 @@ Criar categoria também aguarda a confirmação da gravação. Falha preserva o 
 Com o estoque vazio, o dashboard mostra indicadores zerados e informa que não há produtos cadastrados. Remover o último produto limpa os alertas e o gráfico anteriores, preservando o histórico. Cadastrar um novo produto recompõe o painel.
 
 O filtro de categoria das Movimentações usa as categorias presentes no próprio histórico, incluindo produtos removidos. Mantém a seleção entre consultas e atualizações enquanto ela existir; se a categoria desaparecer do histórico, volta a Todas as categorias sem limpar os demais filtros. Consultar não grava dados.
+
+Os seletores de categoria e de produto preservam nomes com sinais, aspas e entidades como texto literal. Seleção válida permanece ao atualizar listas; opção removida volta ao placeholder. A movimentação utiliza o nome original, sem renomear produtos ou alterar dados durante consultas.
