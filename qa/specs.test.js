@@ -697,7 +697,7 @@ scenario('textos de produtos e historico ficam literais em dashboard e todas as 
  }
  await nav(p,'estoque');await p.select('#eCat',literal.cat);await p.fill('#eSearch','arquivo');
  assert.deepEqual(await productNames(p,'#estoqueTable'),[literal.nome]);
- await nav(p,'movimentacoes');assert.deepEqual((await rows(p,'#histTable'))[0],[literal.data,literal.nome,literal.cat,'Saida','-2',literal.motivo]);
+ await nav(p,'movimentacoes');assert.deepEqual(await Promise.all((await p.driver.findElements(By.css('#histTable tbody tr:first-child td'))).map(cell=>cell.getText())),[literal.data,literal.nome,literal.cat,'Saida','-2',literal.motivo]);
  await p.select('#hCat',literal.cat);assert.deepEqual(await productNames(p,'#histTable',2),[literal.nome]);await noLiteralElements(p);
  assert.deepEqual(await filterState(p),before);
 });
