@@ -669,3 +669,60 @@ scenario('produto com marcacao e entidade literal continua selecionavel e movime
  await p.waitText('#saldoInfo','Saldo atual: 12 unidades');
  await p.click('button[onclick="closeModal()"]');assert.deepEqual(await filterState(p),saved);
 });
+
+async function literalTableFixture(p){
+ await login(p);const initial=await filterState(p);
+ const nome='Produto <span id="qa-render-name">QA & "Texto"</span> &lt;arquivo&gt; " data-qa-injected="yes';
+ const cat='<b id="qa-render-cat">Categoria & "QA"</b> &lt;legado&gt;';
+ const motivo='<i id="qa-render-reason">Uso & "QA"</i> &lt;motivo&gt;';
+ const data='<em id="qa-render-date">Sem data & "QA"</em>';
+ const fixture={...initial.saved,items:initial.items.map((item,index)=>index===0?{...item,nome,cat,qtd:0}:item),
+  hist:[{tipo:'saida',nome,cat,qtd:2,motivo,data},...initial.hist]};
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,arguments[0])).then(()=>done('ok'),e=>done(String(e)));`,fixture);
+ assert.equal(result,'ok');return {nome,cat,motivo,data};
+}
+async function noLiteralElements(p){
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#qa-render-name,#qa-render-cat,#qa-render-reason,#qa-render-date,[data-qa-injected]").length'),0);
+}
+scenario('textos de produtos e historico ficam literais em dashboard e todas as tabelas sem gravar',async p=>{
+ const literal=await literalTableFixture(p),before=await filterState(p);
+ await p.waitText('#alertBar',literal.nome);await p.waitText('#criticoList',literal.nome);
+ await p.waitText('#recentHist',literal.nome);await p.waitText('#recentHist',literal.motivo);await p.waitText('#recentHist',literal.data);
+ assert.equal(await p.driver.executeScript('return document.querySelector("#criticoList td").getAttribute("title")'),literal.nome);
+ await noLiteralElements(p);
+ for(const [page,table]of [['estoque','#estoqueTable'],['cadastro','#cadTable'],['reposicao','#reposTable'],['pedido','#pedidoTable']]){
+  await nav(p,page);await p.waitText(table,literal.nome);await p.waitText(table,literal.cat);
+  assert.equal(await p.driver.executeScript('return [...document.querySelectorAll(arguments[0]+" td[title]")].find(e=>e.textContent===arguments[1]).title',table,literal.nome),literal.nome);
+  await noLiteralElements(p);
+ }
+ await nav(p,'estoque');await p.select('#eCat',literal.cat);await p.fill('#eSearch','arquivo');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),[literal.nome]);
+ await nav(p,'movimentacoes');assert.deepEqual((await rows(p,'#histTable'))[0],[literal.data,literal.nome,literal.cat,'Saida','-2',literal.motivo]);
+ await p.select('#hCat',literal.cat);assert.deepEqual(await productNames(p,'#histTable',2),[literal.nome]);await noLiteralElements(p);
+ assert.deepEqual(await filterState(p),before);
+});
+scenario('movimentacao preserva texto original e pedido HTML escapa atributos e entidades sem imprimir',async p=>{
+ const literal=await literalTableFixture(p),before=await filterState(p);
+ await p.click('button[onclick="openMov()"]');await p.select('#mItem',literal.nome);await p.fill('#mQtd',1);await p.fill('#mMotivo',literal.motivo);
+ await p.click('button[onclick="confirmarMov()"]');
+ await p.driver.wait(()=>p.driver.executeScript('return window.items[0].qtd===1&&document.getElementById("modalOverlay").style.display==="none"'),10000);
+ const saved=await filterState(p);
+ assert.deepEqual(saved.items,[{...before.items[0],qtd:1},...before.items.slice(1)]);
+ assert.deepEqual(saved.saved.items,saved.items);assert.deepEqual(saved.hist.slice(1),before.hist);
+ assert.equal(saved.hist[0].nome,literal.nome);assert.equal(saved.hist[0].cat,literal.cat);assert.equal(saved.hist[0].motivo,literal.motivo);
+ assert.equal(saved.hist[0].qtd,1);assert.equal(saved.hist[0].tipo,'entrada');assert.deepEqual(saved.saved.hist,saved.hist);assert.equal(saved.writes,before.writes+1);
+ await nav(p,'movimentacoes');await p.select('#hCat',literal.cat);
+ assert.deepEqual(await productNames(p,'#histTable',2),[literal.nome,literal.nome]);await noLiteralElements(p);
+ await nav(p,'pedido');await p.waitText('#pedidoTable',literal.nome);
+ const report=await p.driver.executeScript(`
+  const original=window.open;let html='',closed=false;
+  try{window.open=()=>({document:{write(value){html+=value;},close(){closed=true;}}});window.printPedido();}
+  finally{window.open=original;}
+  const documentReport=new DOMParser().parseFromString(html,'text/html');
+  return {closed,rows:[...documentReport.querySelectorAll('tbody tr')].map(tr=>[...tr.cells].map(td=>td.textContent)),
+   injected:documentReport.querySelectorAll('#qa-render-name,#qa-render-cat,#qa-render-reason,#qa-render-date,[data-qa-injected]').length};
+ `);
+ assert.equal(report.closed,true);assert.equal(report.injected,0);
+ const expected=saved.items.filter(i=>i.qtd<=i.min).sort((a,b)=>a.qtd-b.qtd).map(i=>[i.nome,i.cat,String(i.qtd),String(i.min),String(i.min*2),i.qtd<=0?'ZERADO':'REPOR']);
+ assert.deepEqual(report.rows,expected);assert.deepEqual(await filterState(p),saved);await noLiteralElements(p);
+});

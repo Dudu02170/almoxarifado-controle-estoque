@@ -566,6 +566,9 @@ let movTipo='entrada', chartInst=null;
 let isSaving=false;
 
 // ── Helpers ───────────────────────────────────────────────
+function escapeHTML(value){
+  return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+}
 function st(i){if(i.qtd<=0)return'zerado';if(i.qtd<=i.min)return'repor';return'ok';}
 function badge(i){
   const s=st(i);
@@ -696,14 +699,14 @@ function renderDash(){
   `;
   const alertas=items.filter(i=>st(i)==='zerado');
   document.getElementById('alertBar').innerHTML=alertas.length
-    ?`<div class="alert-bar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><strong>Atencao:</strong> ${alertas.map(i=>`<b>${i.nome}</b>`).join(', ')} com estoque zerado.</div>`:'';
+    ?`<div class="alert-bar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><strong>Atencao:</strong> ${alertas.map(i=>`<b>${escapeHTML(i.nome)}</b>`).join(', ')} com estoque zerado.</div>`:'';
 
   const criticos=items.filter(i=>st(i)!=='ok').sort((a,b)=>a.qtd-b.qtd).slice(0,8);
   document.getElementById('criticoCount').textContent=`${criticos.length} itens`;
   document.getElementById('criticoList').innerHTML=criticos.length===0
     ?'<div class="empty-state">Nenhum item critico. Tudo em ordem!</div>'
     :`<table><thead><tr><th style="width:48%">Produto</th><th>Qtd</th><th>Min</th><th>Status</th></tr></thead><tbody>
-    ${criticos.map(i=>`<tr><td title="${i.nome}">${i.nome}</td><td style="font-weight:600;color:${i.qtd<=0?'var(--danger-fg)':'var(--warn-fg)'}">${+i.qtd.toFixed(1)}</td><td>${i.min}</td><td>${badge(i)}</td></tr>`).join('')}
+    ${criticos.map(i=>`<tr><td title="${escapeHTML(i.nome)}">${escapeHTML(i.nome)}</td><td style="font-weight:600;color:${i.qtd<=0?'var(--danger-fg)':'var(--warn-fg)'}">${+i.qtd.toFixed(1)}</td><td>${i.min}</td><td>${badge(i)}</td></tr>`).join('')}
     </tbody></table>`;
 
   const hist=window.hist;
@@ -713,8 +716,8 @@ function renderDash(){
     :recent.map(h=>`<div class="hist-row">
       <div class="hist-icon ${h.tipo==='entrada'?'in':'out'}">${h.tipo==='entrada'?'+':'-'}</div>
       <div style="flex:1;min-width:0">
-        <div style="font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h.nome}</div>
-        <div style="font-size:11px;color:var(--muted)">${h.motivo} · ${h.data}</div>
+        <div style="font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHTML(h.nome)}</div>
+        <div style="font-size:11px;color:var(--muted)">${escapeHTML(h.motivo)} · ${escapeHTML(h.data)}</div>
       </div>
       <div style="font-size:13px;font-weight:600;color:${h.tipo==='entrada'?'var(--ok-fg)':'var(--danger-fg)'};white-space:nowrap">${h.tipo==='entrada'?'+':'-'}${+h.qtd.toFixed(1)}</div>
     </div>`).join('');
@@ -792,8 +795,8 @@ function renderEstoque(){
     ${filtered.map(i=>{
       const ri=items.indexOf(i);
       return`<tr>
-        <td title="${i.nome}" style="font-weight:500">${i.nome}</td>
-        <td><span style="font-size:12px;color:var(--muted)">${i.cat}</span></td>
+        <td title="${escapeHTML(i.nome)}" style="font-weight:500">${escapeHTML(i.nome)}</td>
+        <td><span style="font-size:12px;color:var(--muted)">${escapeHTML(i.cat)}</span></td>
         <td style="font-weight:600;color:${i.qtd<=0?'var(--danger-fg)':i.qtd<=i.min?'var(--warn-fg)':'var(--text)'}">${+i.qtd.toFixed(1)}</td>
         <td>${i.min}</td>
         <td>${badge(i)}</td>
@@ -842,12 +845,12 @@ function renderHist(){
     ?'<div class="empty-state">Nenhuma movimentacao encontrada.</div>'
     :`<table><thead><tr><th style="width:10%">Data</th><th style="width:32%">Produto</th><th>Categoria</th><th>Tipo</th><th>Qtd</th><th>Motivo</th></tr></thead><tbody>
     ${filtered.map(h=>`<tr>
-      <td style="color:var(--muted);font-size:12px">${h.data}</td>
-      <td title="${h.nome}" style="font-weight:500">${h.nome}</td>
-      <td style="font-size:12px;color:var(--muted)">${h.cat}</td>
+      <td style="color:var(--muted);font-size:12px">${escapeHTML(h.data)}</td>
+      <td title="${escapeHTML(h.nome)}" style="font-weight:500">${escapeHTML(h.nome)}</td>
+      <td style="font-size:12px;color:var(--muted)">${escapeHTML(h.cat)}</td>
       <td><span class="badge ${h.tipo==='entrada'?'b-ok':'b-danger'}">${h.tipo==='entrada'?'Entrada':'Saida'}</span></td>
       <td style="font-weight:600;color:${h.tipo==='entrada'?'var(--ok-fg)':'var(--danger-fg)'}">${h.tipo==='entrada'?'+':'-'}${+h.qtd.toFixed(1)}</td>
-      <td style="color:var(--muted);font-size:12px">${h.motivo}</td>
+      <td style="color:var(--muted);font-size:12px">${escapeHTML(h.motivo)}</td>
     </tr>`).join('')}
     </tbody></table>`;
 }
@@ -860,8 +863,8 @@ function renderRepos(){
     ?'<div class="empty-state">Tudo em ordem! Nenhum item precisa de reposicao.</div>'
     :`<table><thead><tr><th style="width:36%">Produto</th><th>Categoria</th><th>Qtd atual</th><th>Minimo</th><th>Faltam</th><th>Status</th></tr></thead><tbody>
     ${criticos.map(i=>`<tr>
-      <td style="font-weight:500" title="${i.nome}">${i.nome}</td>
-      <td style="font-size:12px;color:var(--muted)">${i.cat}</td>
+      <td style="font-weight:500" title="${escapeHTML(i.nome)}">${escapeHTML(i.nome)}</td>
+      <td style="font-size:12px;color:var(--muted)">${escapeHTML(i.cat)}</td>
       <td style="font-weight:600;color:${i.qtd<=0?'var(--danger-fg)':'var(--warn-fg)'}">${+i.qtd.toFixed(1)}</td>
       <td>${i.min}</td>
       <td style="font-weight:600;color:var(--danger-fg)">${Math.max(0,+(i.min-i.qtd).toFixed(1))}</td>
@@ -878,8 +881,8 @@ function renderCad(){
     <th style="width:36%">Produto</th><th>Categoria</th><th>Qtd</th><th>Min</th><th>Status</th><th>Acoes</th>
   </tr></thead><tbody>
     ${items.map((i,idx)=>`<tr>
-      <td style="font-weight:500" title="${i.nome}">${i.nome}</td>
-      <td style="font-size:12px;color:var(--muted)">${i.cat}</td>
+      <td style="font-weight:500" title="${escapeHTML(i.nome)}">${escapeHTML(i.nome)}</td>
+      <td style="font-size:12px;color:var(--muted)">${escapeHTML(i.cat)}</td>
       <td>${+i.qtd.toFixed(1)}</td>
       <td>${i.min}</td>
       <td>${badge(i)}</td>
@@ -1066,8 +1069,8 @@ function renderPedido(){
         <th>Status</th>
       </tr></thead><tbody>
       ${criticos.map(i=>`<tr>
-        <td style="font-weight:500" title="${i.nome}">${i.nome}</td>
-        <td style="font-size:12px;color:var(--muted)">${i.cat}</td>
+        <td style="font-weight:500" title="${escapeHTML(i.nome)}">${escapeHTML(i.nome)}</td>
+        <td style="font-size:12px;color:var(--muted)">${escapeHTML(i.cat)}</td>
         <td style="font-weight:600;color:${i.qtd<=0?'var(--danger-fg)':'var(--warn-fg)'}">${+i.qtd.toFixed(1)}</td>
         <td>${i.min}</td>
         <td style="font-weight:700;color:var(--col1)">${i.min*2}</td>
@@ -1080,7 +1083,7 @@ window.printPedido=function(){
   const items=window.items;
   const criticos=items.filter(i=>st(i)!=='ok').sort((a,b)=>a.qtd-b.qtd);
   const rows=criticos.map(i=>`<tr>
-    <td>${i.nome}</td><td>${i.cat}</td>
+    <td>${escapeHTML(i.nome)}</td><td>${escapeHTML(i.cat)}</td>
     <td>${+i.qtd.toFixed(1)}</td><td>${i.min}</td>
     <td><strong>${i.min*2}</strong></td>
     <td>${i.qtd<=0?'ZERADO':'REPOR'}</td>

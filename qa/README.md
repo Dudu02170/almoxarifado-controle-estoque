@@ -40,3 +40,6 @@ Produtos e Cadastro oferecem Minimo, com o valor atual em diálogo nativo. Aceit
 
 ## Opções literais de categoria/produto (QA-EST-008)
 39 Selenium previstos: dois novos preservam tags/aspas/entidades em value/rótulo dos seletores, seleção entre telas/snapshots e reset de opção removida. Movimentação seleciona nome literal e altera somente saldo/histórico esperado; consultas/cancelamento não gravam. Mantém os 37 anteriores, suporte, fixture geral e adaptador. Escopo somente seletores, não tabelas/relatórios; Firebase é memória. Resultado/logs integrais no Actions/PR #2 e critérios em KNOWN_ISSUES.md.
+
+## Textos literais nas tabelas e no pedido (QA-EST-009)
+Dois Selenium novos, 41 previstos, preservando os 39 anteriores. Cobrem dashboard, Produtos, Cadastro, Reposição, Pedido, Histórico e HTML gerado para impressão, com tags/aspas/entidades literais e sem elementos/atributos fornecidos. Consultas preservam estado/escritas; movimentação conserva textos originais e altera somente saldo/histórico esperado. Pedido é capturado/analisado pelo DOMParser do Chrome, sem testar impressão nativa. Suporte/Firestore de memória/Chart stub/dependências intactos. Critérios e limites em KNOWN_ISSUES.md; resultado/logs no Actions/PR #2.
