@@ -1002,14 +1002,16 @@ window.setTipo=function(t){
 window.confirmarMov=async function(){
   if(isSaving)return;
   const nome=document.getElementById('mItem').value;
-  const qtd=parseFloat(document.getElementById('mQtd').value)||0;
+  const qtd=Number(document.getElementById('mQtd').value);
   const motivo=document.getElementById('mMotivo').value.trim()||'—';
   if(!nome){alert('Selecione um produto.');return;}
-  if(qtd<=0){alert('Quantidade deve ser maior que zero.');return;}
+  if(!Number.isFinite(qtd)||qtd<=0){alert('Quantidade deve ser finita e maior que zero.');return;}
   const item=window.items.find(i=>i.nome===nome);
   if(!item)return;
   if(movTipo==='saida'&&item.qtd<qtd){alert(`Estoque insuficiente!\nDisponivel: ${item.qtd}\nSolicitado: ${qtd}`);return;}
-  const nextItems=window.items.map(i=>i===item?{...i,qtd:+(i.qtd+(movTipo==='entrada'?qtd:-qtd)).toFixed(2)}:i);
+  const saldo=item.qtd+(movTipo==='entrada'?qtd:-qtd);
+  if(!Number.isFinite(saldo)){alert('O saldo resultante deve ser finito. Reduza a quantidade da movimentacao.');return;}
+  const nextItems=window.items.map(i=>i===item?{...i,qtd:+saldo.toFixed(2)}:i);
   const nextHist=[{tipo:movTipo,nome,cat:item.cat,qtd,motivo,data:today()},...window.hist];
   const controls=document.querySelectorAll('#modalOverlay input,#modalOverlay select,#modalOverlay button');
   const button=document.querySelector('button[onclick="confirmarMov()"]');

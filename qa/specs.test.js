@@ -726,3 +726,39 @@ scenario('movimentacao preserva texto original e pedido HTML escapa atributos e 
  const expected=saved.items.filter(i=>i.qtd<=i.min).sort((a,b)=>a.qtd-b.qtd).map(i=>[i.nome,i.cat,String(i.qtd),String(i.min),String(i.min*2),i.qtd<=0?'ZERADO':'REPOR']);
  assert.deepEqual(report.rows,expected);assert.deepEqual(await filterState(p),saved);await noLiteralElements(p);
 });
+
+scenario('entrada com saldo fora do limite numerico e recusada sem gravacao e permite correcao',async p=>{
+ await login(p);const initial=await filterState(p);
+ const fixture={...initial.saved,items:initial.items.map((item,index)=>index===0?{...item,qtd:1e308}:item)};
+ const applied=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,arguments[0])).then(()=>done('ok'),e=>done(String(e)));`,fixture);
+ assert.equal(applied,'ok');const before=await filterState(p);
+ await movement(p,'1e308');await p.alert(/saldo resultante deve ser finito/);
+ assert.equal(await (await p.element('#mQtd')).getAttribute('value'),'1e308');
+ assert.deepEqual(await filterState(p),before);
+ assert.equal(await (await p.element('#mQtd')).isEnabled(),true);
+ assert.equal(await (await p.element('#mItem')).getAttribute('value'),'Produto QA');
+ assert.equal(await (await p.element('#mMotivo')).getAttribute('value'),'Movimento QA');
+ await p.fill('#mQtd','1e307');await p.click('button[onclick="confirmarMov()"]');await committed(p,before.writes+1);
+ const saved=await filterState(p);
+ assert.deepEqual(saved.items,[{...before.items[0],qtd:1.1e308},...before.items.slice(1)]);
+ assert.deepEqual(saved.saved.items,saved.items);assert.deepEqual(saved.hist.slice(1),before.hist);
+ assert.deepEqual({...saved.hist[0],data:'DATA QA'},{tipo:'entrada',nome:'Produto QA',cat:'Papelaria',qtd:1e307,motivo:'Movimento QA',data:'DATA QA'});
+ assert.deepEqual(saved.saved.hist,saved.hist);assert.equal(saved.writes,before.writes+1);
+});
+scenario('quantidades vazia negativa zero ou nao representavel nao gravam e fracao continua utilizavel',async p=>{
+ await login(p);const before=await filterState(p);
+ await p.click('button[onclick="openMov()"]');await p.select('#mItem','Produto QA');await p.fill('#mMotivo','Fracao QA');
+ for(const quantity of ['',0,-1,'1e309']){
+  await p.fill('#mQtd',quantity);await p.click('button[onclick="confirmarMov()"]');await p.alert(/finita e maior que zero/);
+  assert.deepEqual(await filterState(p),before);assert.equal(await (await p.element('#mQtd')).isEnabled(),true);
+ }
+ await p.fill('#mQtd','1.25');await p.click('button[onclick="confirmarMov()"]');await committed(p,1);
+ await movement(p,'0.25','saida');await committed(p,2);
+ const saved=await filterState(p);
+ assert.deepEqual(saved.items,[{...before.items[0],qtd:11},...before.items.slice(1)]);
+ assert.deepEqual(saved.saved.items,saved.items);assert.deepEqual(saved.hist.slice(2),before.hist);
+ assert.deepEqual(saved.hist.slice(0,2).map(h=>[h.tipo,h.nome,h.qtd,h.motivo]),[
+  ['saida','Produto QA',0.25,'Movimento QA'],['entrada','Produto QA',1.25,'Fracao QA']
+ ]);
+ assert.deepEqual(saved.saved.hist,saved.hist);assert.equal(saved.writes,2);
+});
