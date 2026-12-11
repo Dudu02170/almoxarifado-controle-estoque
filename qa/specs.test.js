@@ -762,3 +762,52 @@ scenario('quantidades vazia negativa zero ou nao representavel nao gravam e frac
  ]);
  assert.deepEqual(saved.saved.hist,saved.hist);assert.equal(saved.writes,2);
 });
+
+
+scenario('limpar filtros do historico restaura todas as linhas e foco sem alterar outros filtros ou dados',async p=>{
+ await login(p,'/?qaHistory=dates');
+ await nav(p,'estoque');await p.fill('#eSearch','Critico');await p.select('#eCat','Papelaria');await p.select('#eStatus','repor');
+ const products=await rows(p,'#estoqueTable');
+ await nav(p,'movimentacoes');
+ const before=await filterState(p),all=await rows(p,'#histTable');
+ assert.equal(all.length,6);
+ await p.fill('#hSearch','PRODUTO');await p.select('#hCat','Papelaria');await p.select('#hTipo','saida');
+ await period(p,'2026-01-01','2026-01-31');
+ assert.deepEqual(await historyDates(p),['15/01/2026']);
+ await p.click('#hLimpar');
+ assert.deepEqual(await p.driver.executeScript('return ["hSearch","hCat","hTipo","hInicio","hFim"].map(id=>document.getElementById(id).value)'),['','','','','']);
+ assert.deepEqual(await rows(p,'#histTable'),all,'inclui registro legado sem data e mantém ordem original');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'hSearch');
+ assert.deepEqual(await filterState(p),before);
+ await nav(p,'estoque');
+ assert.deepEqual(await rows(p,'#estoqueTable'),products);
+ assert.deepEqual(await p.driver.executeScript('return ["eSearch","eCat","eStatus"].map(id=>document.getElementById(id).value)'),['Critico','Papelaria','repor']);
+ await nav(p,'movimentacoes');await p.fill('#hSearch','Zerado');
+ assert.deepEqual(await productNames(p,'#histTable',2),['Zerado QA']);
+ await p.click('#hLimpar');assert.deepEqual(await rows(p,'#histTable'),all);
+ assert.deepEqual(await filterState(p),before);
+});
+
+scenario('limpar filtros recupera periodo invertido resultado vazio e historico inicialmente vazio',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'movimentacoes');
+ const before=await filterState(p),all=await rows(p,'#histTable');
+ await p.fill('#hSearch','Produto');await p.select('#hCat','Papelaria');await p.select('#hTipo','entrada');
+ await period(p,'2026-02-01','2026-01-01');
+ await p.waitText('#histTable [role="alert"]','A data inicial deve ser anterior ou igual a data final.');
+ await (await p.element('#hLimpar')).sendKeys(Key.ENTER);
+ assert.deepEqual(await rows(p,'#histTable'),all);
+ assert.equal((await p.driver.findElements(By.css('#histTable [role="alert"]'))).length,0);
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'hSearch');
+ await p.fill('#hSearch','Sem correspondencia QA');await p.waitText('#histTable','Nenhuma movimentacao encontrada.');
+ await p.click('#hLimpar');assert.deepEqual(await rows(p,'#histTable'),all);
+ await p.click('#hLimpar');assert.deepEqual(await rows(p,'#histTable'),all);
+ assert.deepEqual(await filterState(p),before);
+ // Novo navegador/fixture não é necessário: abrir novamente reinicia o banco de memória.
+ await login(p);await nav(p,'movimentacoes');const empty=await filterState(p);
+ await p.fill('#hSearch','Qualquer QA');await period(p,'2026-02-01','2026-01-01');
+ await p.click('#hLimpar');await p.waitText('#histTable','Nenhuma movimentacao encontrada.');
+ assert.deepEqual(await rows(p,'#histTable'),[]);
+ assert.deepEqual(await p.driver.executeScript('return ["hSearch","hCat","hTipo","hInicio","hFim"].map(id=>document.getElementById(id).value)'),['','','','','']);
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'hSearch');
+ assert.deepEqual(await filterState(p),empty);
+});

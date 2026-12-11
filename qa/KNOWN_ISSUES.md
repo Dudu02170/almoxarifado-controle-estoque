@@ -127,3 +127,11 @@ Correção: quantidade precisa ser finita e positiva, e saldo calculado precisa 
 Aceitação: dois Selenium novos, 43 previstos, preservando os 41 anteriores. Snapshot fictício com saldo alto e entrada pelo controle real reproduzem overflow sem mutação/gravação, mantêm campos e permitem corrigir para entrada finita. Quantidades vazia/zero/negativa/não representável são recusadas; entrada/saída fracionárias continuam persistindo somente saldo e histórico esperados. Conferir execução/logs no Actions/PR #2. Adaptadores/dependências intactos.
 
 Limites: Chrome isolado, Firestore em memória e Chart.js stub, sem SDK/regras/durabilidade/concorrência reais, backend Java, dado real ou e-mail externo. Firebase Emulator e snapshots durante gravação continuam pendentes. Mesma branch fix/filtros-estoque-historico dependente do PR #1 aberto, fora da main e sem merge/force-push. Executar cd qa && npm install && npm test.
+
+
+## Limpar todos os filtros do histórico
+Movimentações oferece Limpar filtros para esvaziar busca, categoria, tipo e duas datas em uma ação. Redesenha o histórico completo na ordem existente, incluindo registros legados sem data, e devolve foco à busca. Recupera período invertido e consulta vazia; repetir ou limpar um histórico sem registros é seguro. Preserva filtros de Produtos e não grava, exclui ou modifica itens/histórico/categorias.
+
+Aceitação: dois Selenium novos, 45 previstos com os 43 anteriores e suas asserções intactos. Combinam cinco campos, navegação e preservação dos filtros de Produtos, registro sem data, período invertido, resultado vazio, repetição, teclado Enter, foco e banco fictício vazio. Comparam dados completos e contagem de gravações. Adaptadores, fixtures, suporte e dependências intactos; conferir resultado/logs no Actions/PR #2.
+
+Limites: Chrome real isolado, Firestore em memória e Chart.js stub. Não valida SDK/regras/durabilidade/concorrência Firebase ou calendário visual/outros navegadores. Firebase Emulator e snapshots durante gravação continuam pendentes. Sem backend Java existente, dado real, e-mail, migração ou serviço/dependência nova. Branch fix/filtros-estoque-historico dependente do PR #1 aberto, fora da main, sem merge/force-push. Executar cd qa && npm install && npm test.

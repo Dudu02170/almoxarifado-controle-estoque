@@ -326,6 +326,7 @@ tr:hover td{background:#FAFBFE}
             </select>
             <label>De <input type="date" id="hInicio" aria-label="Data inicial do historico"></label>
             <label>Ate <input type="date" id="hFim" aria-label="Data final do historico"></label>
+            <button type="button" class="btn-sec" id="hLimpar">Limpar filtros</button>
           </div>
         </div>
         <div id="histTable"></div>
@@ -769,6 +770,13 @@ document.getElementById('eStatus').addEventListener('change',renderEstoque);
 document.getElementById('hSearch').addEventListener('input',renderHist);
 document.getElementById('hTipo').addEventListener('change',renderHist);
 document.getElementById('hCat').addEventListener('change',renderHist);
+document.getElementById('hLimpar').addEventListener('click',()=>{
+  for(const id of ['hSearch','hCat','hTipo','hInicio','hFim']){
+    document.getElementById(id).value='';
+  }
+  renderHist();
+  document.getElementById('hSearch').focus();
+});
 for(const id of ['hInicio','hFim']){
   document.getElementById(id).addEventListener('input',renderHist);
   document.getElementById(id).addEventListener('change',renderHist);
