@@ -329,6 +329,7 @@ tr:hover td{background:#FAFBFE}
             <button type="button" class="btn-sec" id="hLimpar">Limpar filtros</button>
           </div>
         </div>
+        <p id="histSummary" role="status" style="margin:12px 16px;color:var(--muted);font-size:13px"></p>
         <div id="histTable"></div>
       </div>
     </div>
@@ -836,6 +837,7 @@ function renderHist(){
   const inicio=document.getElementById('hInicio').value;
   const fim=document.getElementById('hFim').value;
   if(inicio&&fim&&inicio>fim){
+    document.getElementById('histSummary').textContent='Historico: periodo invalido.';
     document.getElementById('histTable').innerHTML='<div class="empty-state" role="alert">A data inicial deve ser anterior ou igual a data final.</div>';
     return;
   }
@@ -849,6 +851,10 @@ function renderHist(){
     }
     return true;
   });
+  const entradas=filtered.filter(h=>h.tipo==='entrada').length;
+  const saidas=filtered.filter(h=>h.tipo==='saida').length;
+  const outros=filtered.length-entradas-saidas;
+  document.getElementById('histSummary').textContent=`Movimentacoes: ${filtered.length} · Entradas: ${entradas} · Saidas: ${saidas}`+(outros?` · Outros tipos: ${outros}`:'');
   document.getElementById('histTable').innerHTML=filtered.length===0
     ?'<div class="empty-state">Nenhuma movimentacao encontrada.</div>'
     :`<table><thead><tr><th style="width:10%">Data</th><th style="width:32%">Produto</th><th>Categoria</th><th>Tipo</th><th>Qtd</th><th>Motivo</th></tr></thead><tbody>

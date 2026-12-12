@@ -811,3 +811,56 @@ scenario('limpar filtros recupera periodo invertido resultado vazio e historico 
  assert.equal(await p.driver.executeScript('return document.activeElement.id'),'hSearch');
  assert.deepEqual(await filterState(p),empty);
 });
+
+scenario('resumo do historico conta somente a intersecao consultada e recupera periodo invalido ao limpar',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'movimentacoes');const before=await filterState(p);
+ assert.equal(await (await p.element('#histSummary')).getAttribute('role'),'status');
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 6 · Entradas: 3 · Saidas: 3');
+ await p.fill('#hSearch','PRODUTO');await p.select('#hCat','Papelaria');await p.select('#hTipo','entrada');
+ await period(p,'2026-01-01','2026-01-31');
+ assert.deepEqual(await historyDates(p),['31/01/2026']);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 1 · Entradas: 1 · Saidas: 0');
+ await p.select('#hTipo','saida');
+ assert.deepEqual(await historyDates(p),['15/01/2026']);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 1 · Entradas: 0 · Saidas: 1');
+ await p.fill('#hSearch','Sem correspondencia QA');await p.waitText('#histTable','Nenhuma movimentacao encontrada.');
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 0 · Entradas: 0 · Saidas: 0');
+ await period(p,'2026-02-01','2026-01-01');
+ assert.equal(await p.text('#histSummary'),'Historico: periodo invalido.');
+ await p.waitText('#histTable [role="alert"]','A data inicial deve ser anterior ou igual a data final.');
+ await (await p.element('#hLimpar')).sendKeys(Key.ENTER);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 6 · Entradas: 3 · Saidas: 3');
+ assert.equal((await rows(p,'#histTable')).length,6);
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'hSearch');
+ await nav(p,'estoque');await nav(p,'movimentacoes');
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 6 · Entradas: 3 · Saidas: 3');
+ assert.deepEqual(await filterState(p),before);
+});
+
+scenario('resumo acompanha snapshot tipos legados historico vazio e movimento confirmado sem gravar consultas',async p=>{
+ await login(p);await nav(p,'movimentacoes');const initial=await filterState(p);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 0 · Entradas: 0 · Saidas: 0');
+ const fixture={...initial.saved,hist:[
+  {tipo:'entrada',nome:'Produto QA',cat:'Papelaria',qtd:1,motivo:'Entrada QA',data:'01/01/2026'},
+  {tipo:'saida',nome:'Produto QA',cat:'Papelaria',qtd:2,motivo:'Saida QA',data:'02/01/2026'},
+  {tipo:'ajuste legado QA',nome:'Produto QA',cat:'Papelaria',qtd:3,motivo:'Legado QA',data:'Sem data'}
+ ]};
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,arguments[0])).then(()=>done('ok'),e=>done(String(e)));`,fixture);
+ assert.equal(result,'ok');const received=await filterState(p);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 3 · Entradas: 1 · Saidas: 1 · Outros tipos: 1');
+ await period(p,'2026-01-01','2026-01-02');
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 2 · Entradas: 1 · Saidas: 1');
+ await p.select('#hTipo','saida');
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 1 · Entradas: 0 · Saidas: 1');
+ await p.click('#hLimpar');assert.deepEqual(await filterState(p),received);
+ await movement(p,1);await committed(p,received.writes+1);
+ await p.waitText('#histSummary','Movimentacoes: 4 · Entradas: 2 · Saidas: 1 · Outros tipos: 1');
+ const saved=await filterState(p);
+ assert.deepEqual(saved.items,[{...received.items[0],qtd:11},...received.items.slice(1)]);
+ assert.deepEqual(saved.hist.slice(1),received.hist);assert.equal(saved.hist[0].qtd,1);assert.equal(saved.hist[0].tipo,'entrada');
+ assert.deepEqual(saved.saved.items,saved.items);assert.deepEqual(saved.saved.hist,saved.hist);
+ assert.equal(saved.writes,received.writes+1);
+ await p.select('#hTipo','saida');
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 1 · Entradas: 0 · Saidas: 1');
+ assert.deepEqual(await filterState(p),saved);
+});
