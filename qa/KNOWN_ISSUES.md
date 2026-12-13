@@ -144,3 +144,13 @@ Período invertido substitui a contagem anterior por Historico: periodo invalido
 Aceitação: dois Selenium novos, 47 previstos com os 45 anteriores e asserções intactos. Cobrem interseção completa, contagens por tipo, vazio, período inválido/limpeza por Enter, foco, navegação, histórico inicialmente vazio, snapshot com tipo legado e atualização após movimento confirmado com estado/gravações completos. Adaptadores/fixtures/dependências intactos. Conferir regressão/logs no Actions/PR #2 antes de declarar aprovado.
 
 Limites: Chrome isolado, Firestore em memória e Chart.js stub; não valida SDK/regras/durabilidade/concorrência Firebase, calendário visual ou backend Java inexistente. Não recategoriza tipos legados nem muda a apresentação antiga das suas linhas. Firebase Emulator e snapshots durante gravação continuam pendentes. Sem dado real, e-mail, serviço/dependência nova ou migração. Branch fix/filtros-estoque-historico dependente do PR #1 aberto, fora da main e sem merge/force-push.
+
+
+## QA-EST-011 — Tipo legado era exibido como saída
+Reconfirmado em a8c5216: histórico/dashboard usavam entrada ? positivo : saída, classificando ajustes desconhecidos ou tipo ausente como Saida com sinal negativo. O resumo já distinguia Outros tipos.
+
+Correção: apresentação compartilhada preserva Entrada/Saida; string desconhecida mostra Outro tipo: valor literal escapado, e ausência/vazio/tipo não textual mostra Tipo nao informado. Cor neutra e quantidade sem sinal acrescentado para desconhecidos; dashboard usa ? com rótulo acessível. Não infere direção, recategoriza, regrava ou repara registros. Filtros conhecidos e ordem permanecem iguais.
+
+Aceitação: dois Selenium novos (49 previstos, 47 anteriores intactos) verificam tipos conhecidos/legados/ausentes e marcação literal, resumo coerente, consulta sem gravação, filtros/período/limpeza, snapshot e nova entrada preservando histórico/saldo esperado. Adaptadores/fixtures gerais/dependências intactos. Sintaxe app/specs aprovada; renderizadores reais com DOM mínimo reproduziram erro anterior e apresentação neutra/escape/imutabilidade depois, sem constituir navegador. Conferir resultado/logs no Actions/PR #2.
+
+Limites: Chrome isolado, Firestore em memória e Chart.js stub, sem Firebase real/SDK/regras/durabilidade/concorrência ou backend Java existente. Não valida valores numéricos legados nem cria filtro novo para cada tipo. Sem migração, dado real, e-mail ou serviço novo. Branch fix/filtros-estoque-historico, dependente do PR #1 aberto, fora da main. Executar cd qa && npm install && npm test.

@@ -864,3 +864,63 @@ scenario('resumo acompanha snapshot tipos legados historico vazio e movimento co
  assert.equal(await p.text('#histSummary'),'Movimentacoes: 1 · Entradas: 0 · Saidas: 1');
  assert.deepEqual(await filterState(p),saved);
 });
+
+
+async function legacyMovementFixture13(p){
+ await login(p);const initial=await filterState(p),base={nome:'Produto QA',cat:'Papelaria',motivo:'Legado QA',data:'01/01/2026'};
+ const literal='ajuste <span id="qa-legacy-type">QA & "literal"</span>';
+ const hist=[
+  {...base,tipo:'entrada',qtd:1},{...base,tipo:'saida',qtd:2},{...base,tipo:literal,qtd:3},
+  {...base,tipo:null,qtd:4},{...base,tipo:'',qtd:5},{...base,tipo:7,qtd:6},{...base,qtd:7}
+ ];
+ const fixture={...initial.saved,hist};
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,arguments[0])).then(()=>done('ok'),e=>done(String(e)));`,fixture);
+ assert.equal(result,'ok');return {before:await filterState(p),literal};
+}
+async function historyTypeCells13(p){
+ return p.driver.executeScript(`return [...document.querySelectorAll('#histTable tbody tr')].map(tr=>({
+  type:tr.cells[3].textContent,quantity:tr.cells[4].textContent,
+  knownBadge:!!tr.cells[3].querySelector('.b-ok,.b-danger')
+ }));`);
+}
+scenario('tipos legados e ausentes nao aparecem como saida no historico ou dashboard nem viram HTML',async p=>{
+ const {before,literal}=await legacyMovementFixture13(p);
+ const recent=await p.driver.executeScript(`return [...document.querySelectorAll('#recentHist .hist-row')].map(row=>({
+  icon:row.querySelector('.hist-icon').textContent,label:row.querySelector('.hist-icon').getAttribute('aria-label'),
+  quantity:row.lastElementChild.textContent,negative:!!row.querySelector('.hist-icon.out')
+ }));`);
+ assert.deepEqual(recent.map(r=>r.icon),['+','-','?','?','?','?','?']);
+ assert.deepEqual(recent.map(r=>r.quantity),['+1','-2','3','4','5','6','7']);
+ assert.deepEqual(recent.map(r=>r.label),['Entrada','Saida','Outro tipo: '+literal,...Array(4).fill('Tipo nao informado')]);
+ assert.deepEqual(recent.map(r=>r.negative),[false,true,false,false,false,false,false]);
+ await nav(p,'movimentacoes');const cells=await historyTypeCells13(p);
+ assert.deepEqual(cells.map(c=>c.type),recent.map(r=>r.label));
+ assert.deepEqual(cells.map(c=>c.quantity),recent.map(r=>r.quantity));
+ assert.deepEqual(cells.map(c=>c.knownBadge),[true,true,false,false,false,false,false]);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 7 · Entradas: 1 · Saidas: 1 · Outros tipos: 5');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#qa-legacy-type").length'),0);
+ assert.deepEqual(await filterState(p),before);
+});
+scenario('tipos conhecidos continuam filtraveis e snapshot e movimento recompõem apresentacao sem regravar legado',async p=>{
+ const {before}=await legacyMovementFixture13(p);await nav(p,'movimentacoes');
+ await p.fill('#hSearch','PRODUTO');await p.select('#hCat','Papelaria');await period(p,'2026-01-01','2026-01-01');
+ for(const [type,label,quantity]of [['entrada','Entrada','+1'],['saida','Saida','-2']]){
+  await p.select('#hTipo',type);assert.deepEqual(await historyTypeCells13(p),[{type:label,quantity,knownBadge:true}]);
+ }
+ await p.click('#hLimpar');assert.equal((await historyTypeCells13(p)).length,7);assert.deepEqual(await filterState(p),before);
+ const fixture={...before.saved,hist:before.hist.map((h,index)=>index===2?{...h,tipo:'entrada'}:index===3?{...h,tipo:'   '}:h)};
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,arguments[0])).then(()=>done('ok'),e=>done(String(e)));`,fixture);assert.equal(result,'ok');
+ const received=await filterState(p);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 7 · Entradas: 2 · Saidas: 1 · Outros tipos: 4');
+ assert.deepEqual((await historyTypeCells13(p)).slice(2,4),[{type:'Entrada',quantity:'+3',knownBadge:true},{type:'Tipo nao informado',quantity:'4',knownBadge:false}]);
+ await nav(p,'dashboard');
+ assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("#recentHist .hist-icon")].slice(2,4).map(e=>e.textContent)'),['+','?']);
+ await nav(p,'movimentacoes');assert.deepEqual(await filterState(p),received);
+ await movement(p,1);await committed(p,received.writes+1);
+ const saved=await filterState(p);assert.deepEqual(saved.hist.slice(1),received.hist);
+ assert.deepEqual(saved.items,[{...received.items[0],qtd:11},...received.items.slice(1)]);
+ assert.equal(saved.hist[0].tipo,'entrada');assert.equal(saved.hist[0].qtd,1);
+ assert.deepEqual(saved.saved.items,saved.items);assert.deepEqual(saved.saved.hist,saved.hist);assert.equal(saved.writes,received.writes+1);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 8 · Entradas: 3 · Saidas: 1 · Outros tipos: 4');
+ assert.deepEqual((await historyTypeCells13(p))[0],{type:'Entrada',quantity:'+1',knownBadge:true});
+});

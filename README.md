@@ -45,3 +45,5 @@ O filtro de categoria das Movimentações usa as categorias presentes no própri
 Os seletores de categoria e de produto preservam nomes com sinais, aspas e entidades como texto literal. Seleção válida permanece ao atualizar listas; opção removida volta ao placeholder. A movimentação utiliza o nome original, sem renomear produtos ou alterar dados durante consultas.
 
 Em Movimentações, o resumo informa total, entradas e saídas da consulta atual, combinando os filtros. Tipos legados desconhecidos aparecem separadamente; quantidades de produtos diferentes não são somadas. Período inválido apresenta erro até ser corrigido ou limpo. Consultar não altera dados.
+
+Tipos de movimentação legados desconhecidos aparecem como **Outro tipo: valor original**, e ausentes como **Tipo nao informado**, tanto no histórico quanto nos recentes do dashboard. Usam apresentação neutra, sem sinal de saída acrescentado. Isso não altera nem recategoriza registros; Entrada e Saida mantêm os indicadores anteriores.

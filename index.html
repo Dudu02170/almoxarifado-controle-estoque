@@ -686,6 +686,12 @@ function renderAll(){
   renderDash();renderEstoque();renderHist();renderRepos();renderCad();renderPedido();populateCatFilters();
 }
 
+function movimentoVisual(tipo){
+  if(tipo==='entrada')return {label:'Entrada',badge:'b-ok',icon:'in',symbol:'+',sign:'+',color:'var(--ok-fg)'};
+  if(tipo==='saida')return {label:'Saida',badge:'b-danger',icon:'out',symbol:'-',sign:'-',color:'var(--danger-fg)'};
+  return {label:typeof tipo==='string'&&tipo.trim()?'Outro tipo: '+tipo:'Tipo nao informado',badge:'',icon:'other',symbol:'?',sign:'',color:'var(--muted)'};
+}
+
 function renderDash(){
   const items=window.items;
   const total=items.length;
@@ -715,14 +721,14 @@ function renderDash(){
   const recent=hist.slice(0,7);
   document.getElementById('recentHist').innerHTML=recent.length===0
     ?'<div class="empty-state">Sem movimentacoes registradas.</div>'
-    :recent.map(h=>`<div class="hist-row">
-      <div class="hist-icon ${h.tipo==='entrada'?'in':'out'}">${h.tipo==='entrada'?'+':'-'}</div>
+    :recent.map(h=>{const visual=movimentoVisual(h.tipo);return `<div class="hist-row">
+      <div class="hist-icon ${visual.icon}" title="${escapeHTML(visual.label)}" aria-label="${escapeHTML(visual.label)}" style="color:${visual.color}">${visual.symbol}</div>
       <div style="flex:1;min-width:0">
         <div style="font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHTML(h.nome)}</div>
         <div style="font-size:11px;color:var(--muted)">${escapeHTML(h.motivo)} · ${escapeHTML(h.data)}</div>
       </div>
-      <div style="font-size:13px;font-weight:600;color:${h.tipo==='entrada'?'var(--ok-fg)':'var(--danger-fg)'};white-space:nowrap">${h.tipo==='entrada'?'+':'-'}${+h.qtd.toFixed(1)}</div>
-    </div>`).join('');
+      <div style="font-size:13px;font-weight:600;color:${visual.color};white-space:nowrap">${visual.sign}${+h.qtd.toFixed(1)}</div>
+    </div>`;}).join('');
 
   if(chartInst){chartInst.destroy();chartInst=null;}
   const catMap={};
@@ -858,14 +864,14 @@ function renderHist(){
   document.getElementById('histTable').innerHTML=filtered.length===0
     ?'<div class="empty-state">Nenhuma movimentacao encontrada.</div>'
     :`<table><thead><tr><th style="width:10%">Data</th><th style="width:32%">Produto</th><th>Categoria</th><th>Tipo</th><th>Qtd</th><th>Motivo</th></tr></thead><tbody>
-    ${filtered.map(h=>`<tr>
+    ${filtered.map(h=>{const visual=movimentoVisual(h.tipo);return `<tr>
       <td style="color:var(--muted);font-size:12px">${escapeHTML(h.data)}</td>
       <td title="${escapeHTML(h.nome)}" style="font-weight:500">${escapeHTML(h.nome)}</td>
       <td style="font-size:12px;color:var(--muted)">${escapeHTML(h.cat)}</td>
-      <td><span class="badge ${h.tipo==='entrada'?'b-ok':'b-danger'}">${h.tipo==='entrada'?'Entrada':'Saida'}</span></td>
-      <td style="font-weight:600;color:${h.tipo==='entrada'?'var(--ok-fg)':'var(--danger-fg)'}">${h.tipo==='entrada'?'+':'-'}${+h.qtd.toFixed(1)}</td>
+      <td><span class="badge ${visual.badge}" style="color:${visual.color}">${escapeHTML(visual.label)}</span></td>
+      <td style="font-weight:600;color:${visual.color}">${visual.sign}${+h.qtd.toFixed(1)}</td>
       <td style="color:var(--muted);font-size:12px">${escapeHTML(h.motivo)}</td>
-    </tr>`).join('')}
+    </tr>`;}).join('')}
     </tbody></table>`;
 }
 

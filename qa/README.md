@@ -57,3 +57,7 @@ Limites: Chrome real isolado, Firestore em memória e Chart.js stub. Não valida
 
 ## Resumo da consulta de movimentações
 Dois Selenium novos (47 previstos) preservam os 45 anteriores: contagens de total/entrada/saída sobre a lista filtrada, tipo legado separado, vazio, erro/recuperação, Enter/foco/navegação, snapshot e movimento confirmado. Consultar não grava; dados e histórico completos são comparados. O resumo tem role=status e não soma quantidades entre produtos. Adaptadores/dependências intactos; Firestore continua em memória, sem integração real. Critérios/limites em KNOWN_ISSUES.md; execução integral/logs no Actions/PR #2.
+
+
+## QA-EST-011 — Tipos legados na apresentação
+Dois Selenium novos (49 previstos, 47 anteriores intactos): histórico/dashboard com tipos desconhecidos/ausentes, sinal/cor neutros e rótulos literais escapados; resumo, filtros/período/limpeza, snapshot e movimento confirmado com estado/gravações completos. Critérios/limites em KNOWN_ISSUES.md. Renderizadores reais com DOM mínimo e sintaxe app/specs validados localmente, sem navegador local. Conferir Actions/PR #2. Firestore em memória/Chart stub, sem Firebase real, Java/backend, e-mails ou dependências novas.
