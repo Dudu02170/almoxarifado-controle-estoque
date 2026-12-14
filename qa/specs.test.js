@@ -924,3 +924,47 @@ scenario('tipos conhecidos continuam filtraveis e snapshot e movimento recompõe
  assert.equal(await p.text('#histSummary'),'Movimentacoes: 8 · Entradas: 3 · Saidas: 1 · Outros tipos: 4');
  assert.deepEqual((await historyTypeCells13(p))[0],{type:'Entrada',quantity:'+1',knownBadge:true});
 });
+
+scenario('outros tipos combina todos os filtros do historico e inclui legado sem data sem gravar',async p=>{
+ const {before:initial,literal}=await legacyMovementFixture13(p);
+ const fixture={...initial.saved,hist:initial.hist.map((h,i)=>i===3?{...h,cat:'Limpeza',data:'02/01/2026'}:i===4?{...h,nome:'Outro produto QA',data:'31/01/2026'}:i===5?{...h,data:'Sem data'}:i===6?{...h,data:'01/02/2026'}:h)};
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,arguments[0])).then(()=>done('ok'),e=>done(String(e)));`,fixture);assert.equal(result,'ok');
+ await nav(p,'movimentacoes');const before=await filterState(p);
+ await p.select('#hTipo','outros');assert.equal((await historyTypeCells13(p)).length,5);
+ assert.deepEqual((await historyTypeCells13(p)).map(c=>c.type),['Outro tipo: '+literal,...Array(4).fill('Tipo nao informado')]);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 5 · Entradas: 0 · Saidas: 0 · Outros tipos: 5');
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#qa-legacy-type").length'),0);
+ await p.fill('#hSearch','PRODUTO');await p.select('#hCat','Papelaria');await period(p,'2026-01-01','2026-01-31');
+ assert.deepEqual((await historyTypeCells13(p)).map(c=>c.quantity),['3','5']);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 2 · Entradas: 0 · Saidas: 0 · Outros tipos: 2');
+ await p.fill('#hSearch','Outro');assert.deepEqual((await historyTypeCells13(p)).map(c=>c.quantity),['5']);
+ await p.select('#hTipo','entrada');await p.waitText('#histTable','Nenhuma movimentacao encontrada.');
+ await p.select('#hTipo','outros');assert.equal((await historyTypeCells13(p)).length,1);
+ await period(p,'2026-02-01','2026-01-01');assert.equal(await p.text('#histSummary'),'Historico: periodo invalido.');
+ await (await p.element('#hLimpar')).sendKeys(Key.ENTER);
+ assert.equal(await (await p.element('#hTipo')).getAttribute('value'),'');assert.equal(await p.driver.executeScript('return document.activeElement.id'),'hSearch');
+ assert.equal((await historyTypeCells13(p)).length,7);assert.deepEqual(await filterState(p),before);
+});
+scenario('outros tipos permanece ao navegar receber snapshot e registrar entrada sem alterar legado',async p=>{
+ const {before}=await legacyMovementFixture13(p);await nav(p,'movimentacoes');await p.select('#hTipo','outros');
+ await nav(p,'dashboard');await nav(p,'movimentacoes');
+ assert.equal(await (await p.element('#hTipo')).getAttribute('value'),'outros');assert.equal((await historyTypeCells13(p)).length,5);
+ assert.deepEqual(await filterState(p),before);
+ const fixture={...before.saved,hist:before.hist.map((h,i)=>i===2?{...h,tipo:'entrada'}:i===3?{...h,tipo:'   '}:h)};
+ const result=await p.driver.executeAsyncScript(`const done=arguments[arguments.length-1];import('/__qa/firebase.js').then(m=>m.setDoc(null,arguments[0])).then(()=>done('ok'),e=>done(String(e)));`,fixture);assert.equal(result,'ok');
+ const received=await filterState(p);
+ assert.equal(await (await p.element('#hTipo')).getAttribute('value'),'outros');
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 4 · Entradas: 0 · Saidas: 0 · Outros tipos: 4');
+ assert.deepEqual((await historyTypeCells13(p)).map(c=>c.quantity),['4','5','6','7']);
+ await movement(p,1);await committed(p,received.writes+1);
+ const saved=await filterState(p);assert.deepEqual(saved.hist.slice(1),received.hist);
+ assert.deepEqual(saved.items,[{...received.items[0],qtd:11},...received.items.slice(1)]);
+ assert.equal(saved.hist[0].tipo,'entrada');assert.equal(saved.hist[0].qtd,1);
+ assert.deepEqual(saved.saved.items,saved.items);assert.deepEqual(saved.saved.hist,saved.hist);assert.equal(saved.writes,received.writes+1);
+ assert.equal(await (await p.element('#hTipo')).getAttribute('value'),'outros');
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 4 · Entradas: 0 · Saidas: 0 · Outros tipos: 4');
+ await p.click('#hLimpar');assert.equal((await historyTypeCells13(p)).length,8);assert.deepEqual(await filterState(p),saved);
+ await login(p);await nav(p,'movimentacoes');const empty=await filterState(p);await p.select('#hTipo','outros');
+ await p.waitText('#histTable','Nenhuma movimentacao encontrada.');assert.equal(await p.text('#histSummary'),'Movimentacoes: 0 · Entradas: 0 · Saidas: 0');
+ assert.deepEqual(await filterState(p),empty);
+});

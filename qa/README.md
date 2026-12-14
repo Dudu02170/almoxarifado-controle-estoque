@@ -61,3 +61,11 @@ Dois Selenium novos (47 previstos) preservam os 45 anteriores: contagens de tota
 
 ## QA-EST-011 — Tipos legados na apresentação
 Dois Selenium novos (49 previstos, 47 anteriores intactos): histórico/dashboard com tipos desconhecidos/ausentes, sinal/cor neutros e rótulos literais escapados; resumo, filtros/período/limpeza, snapshot e movimento confirmado com estado/gravações completos. Critérios/limites em KNOWN_ISSUES.md. Renderizadores reais com DOM mínimo e sintaxe app/specs validados localmente, sem navegador local. Conferir Actions/PR #2. Firestore em memória/Chart stub, sem Firebase real, Java/backend, e-mails ou dependências novas.
+
+
+## Consultar Outros tipos no histórico — 14/12/2026
+O filtro de tipo oferece Outros tipos (legados ou nao informados): inclui todos os registros cujo tipo não é exatamente entrada/saida, inclusive texto desconhecido, vazio, ausente ou tipo não textual. Usa o mesmo agrupamento do resumo e a apresentação neutra existente. Não converte nem regrava registros.
+
+Combina busca/categoria/período, mantém ordem e seleção ao navegar/receber snapshot e acompanha movimentação confirmada. Sem período inclui registros sem data; Limpar filtros restaura Todos e foco na busca. Dois Selenium novos, 51 previstos, com os 49 anteriores literalmente intactos: interseção/resumo/vazio/erro/limpeza/escape, navegação/snapshot/nova entrada e estado/escritas completos. Sintaxe e sete consultas do renderizador real com DOM mínimo aprovadas localmente; conferir integral/logs no Actions/PR #2. Suporte/fixtures gerais/dependências/persistência intactos.
+
+Limites: Chrome isolado, Firestore em memória e Chart stub; sem Firebase/SDK/regras/durabilidade/concorrência reais, backend Java existente, dado real, e-mail ou serviço novo. Não audita números legados. Firebase Emulator continua pendente. Branch fix/filtros-estoque-historico, PR #2 base qa/test-automation dependente do PR #1 aberto, fora da main; sem merge/force-push.

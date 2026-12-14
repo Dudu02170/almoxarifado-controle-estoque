@@ -319,10 +319,11 @@ tr:hover td{background:#FAFBFE}
           <div class="table-filters">
             <input type="text" placeholder="Buscar..." id="hSearch">
             <select id="hCat" aria-label="Categoria do historico"><option value="">Todas as categorias</option></select>
-            <select id="hTipo">
+            <select id="hTipo" aria-label="Tipo da movimentacao">
               <option value="">Todos</option>
               <option value="entrada">Entradas</option>
               <option value="saida">Saidas</option>
+              <option value="outros">Outros tipos (legados ou nao informados)</option>
             </select>
             <label>De <input type="date" id="hInicio" aria-label="Data inicial do historico"></label>
             <label>Ate <input type="date" id="hFim" aria-label="Data final do historico"></label>
@@ -849,7 +850,8 @@ function renderHist(){
   }
   const filtered=hist.filter(h=>{
     if(selCat&&h.cat!==selCat)return false;
-    if(selTipo&&h.tipo!==selTipo)return false;
+    if(selTipo==='outros'&&(h.tipo==='entrada'||h.tipo==='saida'))return false;
+    if(selTipo&&selTipo!=='outros'&&h.tipo!==selTipo)return false;
     if(search&&!normalizarBusca(h.nome).includes(search))return false;
     if(inicio||fim){
       const date=dataHistISO(h.data);

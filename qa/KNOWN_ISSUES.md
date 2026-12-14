@@ -154,3 +154,11 @@ Correção: apresentação compartilhada preserva Entrada/Saida; string desconhe
 Aceitação: dois Selenium novos (49 previstos, 47 anteriores intactos) verificam tipos conhecidos/legados/ausentes e marcação literal, resumo coerente, consulta sem gravação, filtros/período/limpeza, snapshot e nova entrada preservando histórico/saldo esperado. Adaptadores/fixtures gerais/dependências intactos. Sintaxe app/specs aprovada; renderizadores reais com DOM mínimo reproduziram erro anterior e apresentação neutra/escape/imutabilidade depois, sem constituir navegador. Conferir resultado/logs no Actions/PR #2.
 
 Limites: Chrome isolado, Firestore em memória e Chart.js stub, sem Firebase real/SDK/regras/durabilidade/concorrência ou backend Java existente. Não valida valores numéricos legados nem cria filtro novo para cada tipo. Sem migração, dado real, e-mail ou serviço novo. Branch fix/filtros-estoque-historico, dependente do PR #1 aberto, fora da main. Executar cd qa && npm install && npm test.
+
+
+## Consultar Outros tipos no histórico — 14/12/2026
+O filtro de tipo oferece Outros tipos (legados ou nao informados): inclui todos os registros cujo tipo não é exatamente entrada/saida, inclusive texto desconhecido, vazio, ausente ou tipo não textual. Usa o mesmo agrupamento do resumo e a apresentação neutra existente. Não converte nem regrava registros.
+
+Combina busca/categoria/período, mantém ordem e seleção ao navegar/receber snapshot e acompanha movimentação confirmada. Sem período inclui registros sem data; Limpar filtros restaura Todos e foco na busca. Dois Selenium novos, 51 previstos, com os 49 anteriores literalmente intactos: interseção/resumo/vazio/erro/limpeza/escape, navegação/snapshot/nova entrada e estado/escritas completos. Sintaxe e sete consultas do renderizador real com DOM mínimo aprovadas localmente; conferir integral/logs no Actions/PR #2. Suporte/fixtures gerais/dependências/persistência intactos.
+
+Limites: Chrome isolado, Firestore em memória e Chart stub; sem Firebase/SDK/regras/durabilidade/concorrência reais, backend Java existente, dado real, e-mail ou serviço novo. Não audita números legados. Firebase Emulator continua pendente. Branch fix/filtros-estoque-historico, PR #2 base qa/test-automation dependente do PR #1 aberto, fora da main; sem merge/force-push.
