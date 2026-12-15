@@ -49,3 +49,6 @@ Em Movimentações, o resumo informa total, entradas e saídas da consulta atual
 Tipos de movimentação legados desconhecidos aparecem como **Outro tipo: valor original**, e ausentes como **Tipo nao informado**, tanto no histórico quanto nos recentes do dashboard. Usam apresentação neutra, sem sinal de saída acrescentado. Isso não altera nem recategoriza registros; Entrada e Saida mantêm os indicadores anteriores.
 
 Em Movimentações, **Outros tipos (legados ou nao informados)** permite revisar registros diferentes de entrada/saída, combinando busca, categoria e período. Inclui ausência de tipo sem inferir direção; não altera registros. Limpar filtros restaura a consulta completa.
+
+
+Quantidades inválidas em movimentações legadas aparecem como **Quantidade invalida** no histórico e nos recentes do dashboard, permitindo continuar consultando os registros. Texto numérico, ausência, tipos incompatíveis, números não finitos ou negativos não são convertidos nem tratados como zero. Saldos e histórico permanecem intactos; os números válidos mantêm a formatação anterior. Isso não repara registros ou valida todo o estoque legado.

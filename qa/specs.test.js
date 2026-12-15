@@ -968,3 +968,52 @@ scenario('outros tipos permanece ao navegar receber snapshot e registrar entrada
  await p.waitText('#histTable','Nenhuma movimentacao encontrada.');assert.equal(await p.text('#histSummary'),'Movimentacoes: 0 · Entradas: 0 · Saidas: 0');
  assert.deepEqual(await filterState(p),empty);
 });
+
+async function legacyQuantityFixture15(p){
+ await login(p);const initial=await filterState(p),base={nome:'Produto QA',cat:'Papelaria',motivo:'Legado QA',data:'01/01/2026'};
+ const hist=[
+  {...base,tipo:'entrada',qtd:'3'},{...base,tipo:'saida',qtd:null},{...base,tipo:'ajuste'},
+  {...base,tipo:'entrada',qtd:false},{...base,tipo:'saida',qtd:{valor:2}},
+  {...base,tipo:null,qtd:-1},{...base,tipo:'entrada',qtd:2.25},{...base,tipo:'saida',qtd:0},
+  {...base,tipo:'ajuste',qtd:3}
+ ];
+ const fixture={...initial.saved,hist};
+ const result=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)));',fixture);
+ assert.equal(result,'ok');return {before:await filterState(p),fixture};
+}
+scenario('quantidades legadas invalidas nao interrompem dashboard historico ou grafico nem sao convertidas',async p=>{
+ const {before,fixture}=await legacyQuantityFixture15(p);
+ assert.deepEqual(before.hist,fixture.hist);assert.deepEqual(before.saved.hist,fixture.hist);
+ assert.deepEqual(await p.driver.executeScript('return [...document.querySelectorAll("#recentHist .hist-row")].map(row=>row.lastElementChild.textContent)'),[...Array(6).fill('Quantidade invalida'),'+2.3']);
+ await kpis(p,['3','1','1','1']);
+ assert.equal(await p.driver.executeScript('return document.getElementById("catChartWrap").hidden'),false);
+ await nav(p,'movimentacoes');
+ assert.deepEqual((await historyTypeCells13(p)).map(c=>c.quantity),[...Array(6).fill('Quantidade invalida'),'+2.3','-0','3']);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 9 · Entradas: 3 · Saidas: 3 · Outros tipos: 3');
+ assert.deepEqual(await filterState(p),before);
+ await nav(p,'estoque');assert.deepEqual(await filterState(p),before);
+ await nav(p,'dashboard');assert.equal(await p.driver.executeScript('return document.querySelectorAll("#recentHist .hist-row").length'),7);
+ assert.deepEqual(await filterState(p),before);
+});
+scenario('quantidades invalidas continuam filtraveis e snapshot e nova movimentacao preservam registros legados',async p=>{
+ const {before}=await legacyQuantityFixture15(p);await nav(p,'movimentacoes');
+ await p.fill('#hSearch','produto');await p.select('#hCat','Papelaria');await p.select('#hTipo','outros');await period(p,'2026-01-01','2026-01-01');
+ assert.deepEqual((await historyTypeCells13(p)).map(c=>c.quantity),['Quantidade invalida','Quantidade invalida','3']);
+ await period(p,'2026-02-01','2026-01-01');assert.equal(await p.text('#histSummary'),'Historico: periodo invalido.');
+ await (await p.element('#hLimpar')).sendKeys(Key.ENTER);
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'hSearch');
+ assert.equal((await historyTypeCells13(p)).length,9);assert.deepEqual(await filterState(p),before);
+ const fixture={...before.saved,hist:before.hist.map((h,i)=>i===0?{...h,qtd:4}:h)};
+ const result=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)));',fixture);
+ assert.equal(result,'ok');const received=await filterState(p);
+ assert.deepEqual((await historyTypeCells13(p)).slice(0,2).map(c=>c.quantity),['+4','Quantidade invalida']);
+ await movement(p,1);await committed(p,received.writes+1);
+ const saved=await filterState(p);
+ assert.deepEqual(saved.hist.slice(1),received.hist);
+ assert.deepEqual(saved.items,[{...received.items[0],qtd:11},...received.items.slice(1)]);
+ assert.equal(saved.hist[0].qtd,1);assert.equal(saved.hist[0].tipo,'entrada');
+ assert.deepEqual(saved.saved.hist,saved.hist);assert.deepEqual(saved.saved.items,saved.items);assert.equal(saved.writes,received.writes+1);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 10 · Entradas: 4 · Saidas: 3 · Outros tipos: 3');
+ await nav(p,'dashboard');assert.equal(await p.driver.executeScript('return document.querySelector("#recentHist .hist-row").lastElementChild.textContent'),'+1');
+ assert.deepEqual(await filterState(p),saved);
+});
