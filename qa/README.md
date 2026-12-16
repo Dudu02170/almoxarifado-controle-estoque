@@ -73,3 +73,11 @@ Limites: Chrome isolado, Firestore em memória e Chart stub; sem Firebase/SDK/re
 
 ## QA-EST-012 — Quantidades inválidas no histórico
 Dois Selenium novos, 53 previstos, preservam os 51 anteriores: dashboard/recentes/gráfico/histórico com seis valores inválidos e números válidos; filtros/ordem/resumo/limpeza, snapshot corrigido e nova entrada sem alterar registros legados. Dados/estado/gravações completos conferidos. Sintaxe aprovada e 27 combinações inválidas/quatro válidas do helper real verificadas isoladamente; não é navegador. Conferir Actions/logs no PR #2. Firestore em memória/Chart stub; não SDK/regras Firebase, backend Java, reparo/migração ou auditoria de todos os campos legados. Critérios em KNOWN_ISSUES.md; branch fora da main.
+
+
+## Buscar produto ou motivo no histórico — 16/12/2026
+A busca de Movimentações consulta nome do produto ou motivo, usando a normalização existente de caixa, acentos e espaços nas pontas. Cada registro aparece uma vez mesmo que ambos correspondam. Combina categoria, tipo e período; mantém ordem, resumo, limpeza e seleção na navegação/snapshot. Não consulta outros campos, grava ou modifica registros; motivos ausentes continuam seguros e textos são apresentados literalmente.
+
+Aceitação: dois Selenium novos, 55 previstos com os 53 anteriores literalmente preservados. Motivo acentuado, nome, texto com HTML/aspas, ausência/vazio e interseção completa; filtro de Produtos independente; movimento confirmado/snapshot/navegação/período inválido/limpeza com dados e gravações completos. Seis consultas do render real com DOM mínimo e sintaxe aprovadas localmente, sem navegador. Conferir Actions/logs no PR #2.
+
+Limites: Chrome isolado, Firestore em memória e Chart stub; não valida Firebase/SDK/regras/durabilidade/concorrência reais, backend Java ou outros navegadores. Sem dado real, migração, serviço/dependência nova ou e-mail. Branch fix/filtros-estoque-historico → qa/test-automation, PR #1 aberto, fora da main; sem merge/force-push.

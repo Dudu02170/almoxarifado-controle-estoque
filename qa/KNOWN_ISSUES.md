@@ -172,3 +172,11 @@ Correção: apresentação compartilhada aceita somente number finito não negat
 Aceitação: dois Selenium novos, 53 previstos com os 51 anteriores literalmente preservados. Snapshot fictício com seis quantidades inválidas e valores válidos verifica recentes/dashboard/gráfico/histórico, navegação, resumo e dados completos sem escrita de consulta; interseção de filtros/período inválido/limpeza, snapshot corrigido e nova entrada preservam todos os registros legados e saldo esperado. Sintaxe app/specs aprovada. Helper real aprovou 27 combinações inválidas e quatro válidas isoladamente; não constitui navegador. Conferir regressão integral/logs no Actions/PR #2.
 
 Limites: Chrome isolado, Firestore em memória e Chart stub; não Firebase real/SDK/regras/durabilidade/concorrência, backend Java ou auditoria completa do estoque legado. Não migra/repara quantidade. Firebase Emulator e outros navegadores pendentes. Sem dados reais, e-mail, serviços/dependências novos, migração, merge ou force-push. Branch fix/filtros-estoque-historico, PR #2 base qa/test-automation dependente do PR #1 aberto, fora da main.
+
+
+## Buscar produto ou motivo no histórico — 16/12/2026
+A busca de Movimentações consulta nome do produto ou motivo, usando a normalização existente de caixa, acentos e espaços nas pontas. Cada registro aparece uma vez mesmo que ambos correspondam. Combina categoria, tipo e período; mantém ordem, resumo, limpeza e seleção na navegação/snapshot. Não consulta outros campos, grava ou modifica registros; motivos ausentes continuam seguros e textos são apresentados literalmente.
+
+Aceitação: dois Selenium novos, 55 previstos com os 53 anteriores literalmente preservados. Motivo acentuado, nome, texto com HTML/aspas, ausência/vazio e interseção completa; filtro de Produtos independente; movimento confirmado/snapshot/navegação/período inválido/limpeza com dados e gravações completos. Seis consultas do render real com DOM mínimo e sintaxe aprovadas localmente, sem navegador. Conferir Actions/logs no PR #2.
+
+Limites: Chrome isolado, Firestore em memória e Chart stub; não valida Firebase/SDK/regras/durabilidade/concorrência reais, backend Java ou outros navegadores. Sem dado real, migração, serviço/dependência nova ou e-mail. Branch fix/filtros-estoque-historico → qa/test-automation, PR #1 aberto, fora da main; sem merge/force-push.

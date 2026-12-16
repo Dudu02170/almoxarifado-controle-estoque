@@ -1017,3 +1017,47 @@ scenario('quantidades invalidas continuam filtraveis e snapshot e nova movimenta
  await nav(p,'dashboard');assert.equal(await p.driver.executeScript('return document.querySelector("#recentHist .hist-row").lastElementChild.textContent'),'+1');
  assert.deepEqual(await filterState(p),saved);
 });
+
+
+scenario('historico busca produto ou motivo sem acentos combina filtros e mostra texto literal sem gravar',async p=>{
+ await login(p);const initial=await filterState(p);
+ const literal='Reunião <span id="qa-history-reason">QA & "literal"</span>';
+ const hist=[
+  {nome:'Caneta QA',motivo:'Reposição urgente',cat:'Papelaria',tipo:'entrada',qtd:1,data:'01/01/2026'},
+  {nome:'Folha QA',motivo:literal,cat:'Papelaria',tipo:'saida',qtd:2,data:'02/01/2026'},
+  {nome:'Reposição QA',motivo:'Rotina QA',cat:'Producao',tipo:'saida',qtd:3,data:'Sem data'},
+  {nome:'Outro QA',motivo:'Reposição extra',cat:'Limpeza',tipo:'entrada',qtd:4,data:'31/01/2026'},
+  {nome:'Sem motivo QA',cat:'Papelaria',tipo:'entrada',qtd:5,data:'01/01/2026'}
+ ];
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,hist}),'ok');
+ const before=await filterState(p);await nav(p,'estoque');await p.fill('#eSearch','Zerado');await nav(p,'movimentacoes');
+ assert.equal(await (await p.element('#hSearch')).getAttribute('aria-label'),'Buscar produto ou motivo no historico');
+ await p.fill('#hSearch','  REPOSICAO  ');assert.deepEqual(await historyDates(p),['01/01/2026','Sem data','31/01/2026']);
+ await p.select('#hTipo','entrada');await p.select('#hCat','Papelaria');await period(p,'2026-01-01','2026-01-01');
+ assert.deepEqual(await historyDates(p),['01/01/2026']);assert.equal(await p.text('#histSummary'),'Movimentacoes: 1 · Entradas: 1 · Saidas: 0');
+ await p.click('#hLimpar');await p.fill('#hSearch','REUNIA\u0303O');assert.deepEqual(await historyDates(p),['02/01/2026']);
+ await p.waitText('#histTable',literal);assert.equal(await p.driver.executeScript('return document.getElementById("qa-history-reason")'),null);
+ await p.fill('#hSearch','Folha');assert.deepEqual(await historyDates(p),['02/01/2026']);
+ await p.fill('#hSearch','inexistente');assert.deepEqual(await historyDates(p),[]);
+ await p.fill('#hSearch','   ');assert.equal((await historyDates(p)).length,5);
+ await nav(p,'estoque');assert.equal(await (await p.element('#eSearch')).getAttribute('value'),'Zerado');
+ assert.deepEqual(await filterState(p),before);
+});
+scenario('busca por motivo acompanha nova movimentacao snapshot e navegacao mantendo periodo e dados',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'movimentacoes');await p.fill('#hSearch','movimento');
+ const before=await filterState(p);assert.deepEqual(await historyDates(p),[]);
+ await movement(p,1);await committed(p,before.writes+1);const saved=await filterState(p);
+ assert.equal((await historyDates(p)).length,1);assert.equal(saved.hist[0].motivo,'Movimento QA');
+ assert.deepEqual(saved.hist.slice(1),before.hist);assert.deepEqual(saved.items,[{...before.items[0],qtd:11},...before.items.slice(1)]);
+ assert.deepEqual(saved.saved.hist,saved.hist);assert.equal(saved.writes,before.writes+1);
+ await nav(p,'dashboard');await nav(p,'movimentacoes');assert.equal(await (await p.element('#hSearch')).getAttribute('value'),'movimento');
+ const extra={nome:'Item externo QA',cat:'Papelaria',tipo:'ajuste',qtd:2,motivo:'Movimento externo QA',data:'Sem data'};
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...saved.saved,hist:[extra,...saved.hist]}),'ok');
+ const received=await filterState(p);assert.equal((await historyDates(p)).length,2);
+ await p.select('#hTipo','outros');assert.deepEqual(await historyDates(p),['Sem data']);
+ await period(p,'2026-01-01','2026-01-31');assert.deepEqual(await historyDates(p),[]);
+ await period(p,'2026-02-01','2026-01-01');assert.equal(await p.text('#histSummary'),'Historico: periodo invalido.');
+ await (await p.element('#hLimpar')).sendKeys(Key.ENTER);
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'hSearch');assert.equal((await historyDates(p)).length,8);
+ assert.deepEqual(await filterState(p),received);
+});

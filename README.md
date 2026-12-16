@@ -52,3 +52,6 @@ Em Movimentações, **Outros tipos (legados ou nao informados)** permite revisar
 
 
 Quantidades inválidas em movimentações legadas aparecem como **Quantidade invalida** no histórico e nos recentes do dashboard, permitindo continuar consultando os registros. Texto numérico, ausência, tipos incompatíveis, números não finitos ou negativos não são convertidos nem tratados como zero. Saldos e histórico permanecem intactos; os números válidos mantêm a formatação anterior. Isso não repara registros ou valida todo o estoque legado.
+
+
+A busca do histórico aceita nome do produto ou motivo da movimentação, ignorando caixa e acentos. Combina categoria, tipo e período e não altera dados ou saldos.
