@@ -180,3 +180,8 @@ A busca de Movimentações consulta nome do produto ou motivo, usando a normaliz
 Aceitação: dois Selenium novos, 55 previstos com os 53 anteriores literalmente preservados. Motivo acentuado, nome, texto com HTML/aspas, ausência/vazio e interseção completa; filtro de Produtos independente; movimento confirmado/snapshot/navegação/período inválido/limpeza com dados e gravações completos. Seis consultas do render real com DOM mínimo e sintaxe aprovadas localmente, sem navegador. Conferir Actions/logs no PR #2.
 
 Limites: Chrome isolado, Firestore em memória e Chart stub; não valida Firebase/SDK/regras/durabilidade/concorrência reais, backend Java ou outros navegadores. Sem dado real, migração, serviço/dependência nova ou e-mail. Branch fix/filtros-estoque-historico → qa/test-automation, PR #1 aberto, fora da main; sem merge/force-push.
+
+
+## Ordenação por data no histórico (17/12/2026)
+
+A ordem de registro permanece como padrão. A consulta pode mostrar datas mais antigas ou mais recentes primeiro, com empates na ordem de registro e datas inválidas no fim. Limpar filtros restaura o padrão. O cenário Selenium verifica a combinação com filtros, o resumo e a preservação dos dados.

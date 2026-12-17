@@ -327,6 +327,11 @@ tr:hover td{background:#FAFBFE}
             </select>
             <label>De <input type="date" id="hInicio" aria-label="Data inicial do historico"></label>
             <label>Ate <input type="date" id="hFim" aria-label="Data final do historico"></label>
+            <select id="hOrdem" aria-label="Ordem do historico">
+              <option value="">Ordem de registro</option>
+              <option value="desc">Datas mais recentes</option>
+              <option value="asc">Datas mais antigas</option>
+            </select>
             <button type="button" class="btn-sec" id="hLimpar">Limpar filtros</button>
           </div>
         </div>
@@ -783,8 +788,9 @@ document.getElementById('eStatus').addEventListener('change',renderEstoque);
 document.getElementById('hSearch').addEventListener('input',renderHist);
 document.getElementById('hTipo').addEventListener('change',renderHist);
 document.getElementById('hCat').addEventListener('change',renderHist);
+document.getElementById('hOrdem').addEventListener('change',renderHist);
 document.getElementById('hLimpar').addEventListener('click',()=>{
-  for(const id of ['hSearch','hCat','hTipo','hInicio','hFim']){
+  for(const id of ['hSearch','hCat','hTipo','hInicio','hFim','hOrdem']){
     document.getElementById(id).value='';
   }
   renderHist();
@@ -864,6 +870,16 @@ function renderHist(){
     }
     return true;
   });
+  const order=document.getElementById('hOrdem').value;
+  if(order){
+    filtered.sort((a,b)=>{
+      const dateA=dataHistISO(a.data),dateB=dataHistISO(b.data);
+      if(dateA===dateB)return 0;
+      if(!dateA)return 1;
+      if(!dateB)return -1;
+      return (dateA<dateB?-1:1)*(order==='asc'?1:-1);
+    });
+  }
   const entradas=filtered.filter(h=>h.tipo==='entrada').length;
   const saidas=filtered.filter(h=>h.tipo==='saida').length;
   const outros=filtered.length-entradas-saidas;

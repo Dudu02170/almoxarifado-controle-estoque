@@ -1061,3 +1061,33 @@ scenario('busca por motivo acompanha nova movimentacao snapshot e navegacao mant
  assert.equal(await p.driver.executeScript('return document.activeElement.id'),'hSearch');assert.equal((await historyDates(p)).length,8);
  assert.deepEqual(await filterState(p),received);
 });
+
+
+scenario('ordena historico por data com empates estaveis e datas invalidas no fim sem gravar',async p=>{
+ await login(p);const initial=await filterState(p);
+ const hist=[
+  {nome:'Sem data QA',data:'Sem data',tipo:'entrada'},
+  {nome:'Janeiro A QA',data:'02/01/2026',tipo:'entrada'},
+  {nome:'Fevereiro QA',data:'01/02/2026',tipo:'saida'},
+  {nome:'Impossivel QA',data:'31/02/2026',tipo:'entrada'},
+  {nome:'Janeiro B QA',data:'02/01/2026',tipo:'entrada'}
+ ].map(item=>({motivo:'Inventário QA',cat:'Papelaria',qtd:1,...item}));
+ const prepared=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,hist});
+ assert.equal(prepared,'ok');const before=await filterState(p);
+ await nav(p,'movimentacoes');
+ const names=()=>p.driver.executeScript('return [...document.querySelectorAll("#histTable tbody tr")].map(r=>r.cells[1].textContent)');
+ assert.deepEqual(await names(),hist.map(row=>row.nome));
+ await p.select('#hOrdem','asc');
+ assert.deepEqual(await names(),['Janeiro A QA','Janeiro B QA','Fevereiro QA','Sem data QA','Impossivel QA']);
+ await p.select('#hOrdem','desc');
+ assert.deepEqual(await names(),['Fevereiro QA','Janeiro A QA','Janeiro B QA','Sem data QA','Impossivel QA']);
+ await p.fill('#hSearch','inventario');await p.select('#hTipo','entrada');
+ assert.deepEqual(await names(),['Janeiro A QA','Janeiro B QA','Sem data QA','Impossivel QA']);
+ await period(p,'2026-01-01','2026-02-28');
+ assert.deepEqual(await names(),['Janeiro A QA','Janeiro B QA']);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 2 · Entradas: 2 · Saidas: 0');
+ await p.click('#hLimpar');
+ assert.equal(await (await p.element('#hOrdem')).getAttribute('value'),'');
+ assert.deepEqual(await names(),hist.map(row=>row.nome));
+ assert.deepEqual(await filterState(p),before);
+});
