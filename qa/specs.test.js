@@ -1091,3 +1091,35 @@ scenario('ordena historico por data com empates estaveis e datas invalidas no fi
  assert.deepEqual(await names(),hist.map(row=>row.nome));
  assert.deepEqual(await filterState(p),before);
 });
+
+
+scenario('filtra validade da data no historico sem alterar movimentacoes legadas',async p=>{
+ await login(p);
+ const initial=await filterState(p);
+ const hist=[
+  {nome:'Válida QA',data:'29/02/2024',tipo:'entrada'},
+  {nome:'Impossível QA',data:'29/02/2026',tipo:'saida'},
+  {nome:'Ausente QA',tipo:'entrada'},
+  {nome:'Formato legado QA',data:['01/01/2026'],tipo:'entrada'}
+ ].map(row=>({motivo:'Inventário QA',cat:'Papelaria',qtd:1,...row}));
+ const prepared=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,hist});
+ assert.equal(prepared,'ok');
+ const before=await filterState(p);
+ await nav(p,'movimentacoes');
+ const names=()=>p.driver.executeScript('return [...document.querySelectorAll("#histTable tbody tr")].map(row=>row.cells[1].textContent)');
+ assert.deepEqual(await names(),hist.map(row=>row.nome));
+ await p.select('#hDataStatus','invalid');
+ assert.deepEqual(await names(),['Impossível QA','Ausente QA','Formato legado QA']);
+ assert.equal(await p.text('#histSummary'),'Movimentacoes: 3 · Entradas: 2 · Saidas: 1');
+ await p.select('#hTipo','entrada');
+ assert.deepEqual(await names(),['Ausente QA','Formato legado QA']);
+ await period(p,'2024-01-01','2026-12-31');
+ assert.deepEqual(await names(),[]);
+ await p.select('#hDataStatus','valid');
+ assert.deepEqual(await names(),['Válida QA']);
+ await (await p.element('#hLimpar')).sendKeys(Key.ENTER);
+ assert.equal(await (await p.element('#hDataStatus')).getAttribute('value'),'');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'hSearch');
+ assert.deepEqual(await names(),hist.map(row=>row.nome));
+ assert.deepEqual(await filterState(p),before);
+});

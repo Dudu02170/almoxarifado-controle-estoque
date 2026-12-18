@@ -327,6 +327,11 @@ tr:hover td{background:#FAFBFE}
             </select>
             <label>De <input type="date" id="hInicio" aria-label="Data inicial do historico"></label>
             <label>Ate <input type="date" id="hFim" aria-label="Data final do historico"></label>
+            <select id="hDataStatus" aria-label="Validade da data do historico">
+              <option value="">Todas as datas</option>
+              <option value="valid">Com data válida</option>
+              <option value="invalid">Sem data válida</option>
+            </select>
             <select id="hOrdem" aria-label="Ordem do historico">
               <option value="">Ordem de registro</option>
               <option value="desc">Datas mais recentes</option>
@@ -789,8 +794,9 @@ document.getElementById('hSearch').addEventListener('input',renderHist);
 document.getElementById('hTipo').addEventListener('change',renderHist);
 document.getElementById('hCat').addEventListener('change',renderHist);
 document.getElementById('hOrdem').addEventListener('change',renderHist);
+document.getElementById('hDataStatus').addEventListener('change',renderHist);
 document.getElementById('hLimpar').addEventListener('click',()=>{
-  for(const id of ['hSearch','hCat','hTipo','hInicio','hFim','hOrdem']){
+  for(const id of ['hSearch','hCat','hTipo','hInicio','hFim','hOrdem','hDataStatus']){
     document.getElementById(id).value='';
   }
   renderHist();
@@ -834,7 +840,8 @@ function renderEstoque(){
 }
 
 function dataHistISO(value){
-  const parts=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value||'');
+  if(typeof value!=='string')return '';
+  const parts=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
   if(!parts)return '';
   const iso=`${parts[3]}-${parts[2]}-${parts[1]}`;
   const date=new Date(iso+'T00:00:00Z');
@@ -854,6 +861,7 @@ function renderHist(){
   const selTipo=document.getElementById('hTipo')?.value||'';
   const inicio=document.getElementById('hInicio').value;
   const fim=document.getElementById('hFim').value;
+  const validade=document.getElementById('hDataStatus').value;
   if(inicio&&fim&&inicio>fim){
     document.getElementById('histSummary').textContent='Historico: periodo invalido.';
     document.getElementById('histTable').innerHTML='<div class="empty-state" role="alert">A data inicial deve ser anterior ou igual a data final.</div>';
@@ -864,9 +872,11 @@ function renderHist(){
     if(selTipo==='outros'&&(h.tipo==='entrada'||h.tipo==='saida'))return false;
     if(selTipo&&selTipo!=='outros'&&h.tipo!==selTipo)return false;
     if(search&&![h.nome,h.motivo].some(value=>normalizarBusca(value).includes(search)))return false;
-    if(inicio||fim){
+    if(validade||inicio||fim){
       const date=dataHistISO(h.data);
-      if(!date||(inicio&&date<inicio)||(fim&&date>fim))return false;
+      if(validade==='valid'&&!date)return false;
+      if(validade==='invalid'&&date)return false;
+      if((inicio||fim)&&(!date||(inicio&&date<inicio)||(fim&&date>fim)))return false;
     }
     return true;
   });

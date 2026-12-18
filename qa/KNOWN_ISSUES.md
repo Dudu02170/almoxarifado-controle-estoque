@@ -185,3 +185,10 @@ Limites: Chrome isolado, Firestore em memória e Chart stub; não valida Firebas
 ## Ordenação por data no histórico (17/12/2026)
 
 A ordem de registro permanece como padrão. A consulta pode mostrar datas mais antigas ou mais recentes primeiro, com empates na ordem de registro e datas inválidas no fim. Limpar filtros restaura o padrão. O cenário Selenium verifica a combinação com filtros, o resumo e a preservação dos dados.
+
+
+## Filtrar validade da data no histórico (18/12/2026)
+
+A consulta permite exibir movimentações com ou sem data válida. Ausência, valores não textuais e datas impossíveis entram em “Sem data válida”. O filtro combina com tipo e período. Como o período exige uma data válida, combiná-lo com “Sem data válida” mostra a consulta vazia. Limpar filtros restaura todas as datas e o foco da busca.
+
+Aceitação — o cenário Selenium verifica a consulta, o resumo, a limpeza por teclado e a preservação dos dados e das gravações no adaptador.
