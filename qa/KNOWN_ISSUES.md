@@ -192,3 +192,8 @@ A ordem de registro permanece como padrão. A consulta pode mostrar datas mais a
 A consulta permite exibir movimentações com ou sem data válida. Ausência, valores não textuais e datas impossíveis entram em “Sem data válida”. O filtro combina com tipo e período. Como o período exige uma data válida, combiná-lo com “Sem data válida” mostra a consulta vazia. Limpar filtros restaura todas as datas e o foco da busca.
 
 Aceitação — o cenário Selenium verifica a consulta, o resumo, a limpeza por teclado e a preservação dos dados e das gravações no adaptador.
+
+
+## Baixar o histórico visível em JSON (19/12/2026)
+
+A exportação usa as linhas na ordem da consulta e inclui os seis campos exibidos. Consulta vazia ou período inválido desativam o botão. O teste Selenium confere o arquivo preparado no navegador e a ausência de gravações.

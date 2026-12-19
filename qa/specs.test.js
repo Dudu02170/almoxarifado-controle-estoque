@@ -1123,3 +1123,31 @@ scenario('filtra validade da data no historico sem alterar movimentacoes legadas
  assert.deepEqual(await names(),hist.map(row=>row.nome));
  assert.deepEqual(await filterState(p),before);
 });
+
+
+scenario('exporta historico visivel em JSON na ordem da consulta sem gravar',async p=>{
+ await login(p);
+ const initial=await filterState(p);
+ const hist=[
+  {data:'01/01/2026',nome:'Primeiro QA',cat:'Papelaria',tipo:'entrada',qtd:1,motivo:'Inventário QA',interno:'fora da tabela'},
+  {data:'02/02/2026',nome:'Segundo QA',cat:'Papelaria',tipo:'entrada',qtd:2,motivo:'Inventário QA'},
+  {data:'03/03/2026',nome:'Terceiro QA',cat:'Papelaria',tipo:'saida',qtd:3,motivo:'Teste QA'}
+ ];
+ const prepared=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,hist});
+ assert.equal(prepared,'ok');const before=await filterState(p);
+ await nav(p,'movimentacoes');await p.select('#hTipo','entrada');await p.select('#hOrdem','desc');
+ await p.driver.executeScript(`window.__qaHistoryFiles=[];
+  const create=URL.createObjectURL;
+  URL.createObjectURL=function(blob){window.__qaHistoryBlob=blob;return create.call(URL,blob);};
+  HTMLAnchorElement.prototype.click=function(){window.__qaHistoryFiles.push({name:this.download,blob:window.__qaHistoryBlob});};`);
+ await p.click('#hBaixar');await p.waitText('#histExportStatus','Download do histórico visível solicitado.');
+ const file=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1],first=window.__qaHistoryFiles[0];first.blob.text().then(raw=>done({name:first.name,type:first.blob.type,rows:JSON.parse(raw)}),e=>done(String(e)))');
+ const {interno,...visible}=hist[0];
+ assert.deepEqual(file,{name:'historico-movimentacoes.json',type:'application/json;charset=utf-8',rows:[hist[1],visible]});
+ await p.fill('#hSearch','inexistente');
+ assert.equal(await (await p.element('#hBaixar')).isEnabled(),false);
+ await p.fill('#hSearch','');await period(p,'2026-02-01','2026-01-01');
+ assert.equal(await (await p.element('#hBaixar')).isEnabled(),false);
+ assert.equal(await p.driver.executeScript('return window.__qaHistoryFiles.length'),1);
+ assert.deepEqual(await filterState(p),before);
+});

@@ -338,9 +338,11 @@ tr:hover td{background:#FAFBFE}
               <option value="asc">Datas mais antigas</option>
             </select>
             <button type="button" class="btn-sec" id="hLimpar">Limpar filtros</button>
+            <button type="button" class="btn-sec" id="hBaixar" disabled>Baixar histórico visível (JSON)</button>
           </div>
         </div>
         <p id="histSummary" role="status" style="margin:12px 16px;color:var(--muted);font-size:13px"></p>
+        <p id="histExportStatus" role="status" style="margin:12px 16px;color:var(--muted);font-size:13px"></p>
         <div id="histTable"></div>
       </div>
     </div>
@@ -848,7 +850,34 @@ function dataHistISO(value){
   return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===iso?iso:'';
 }
 
+function baixarHistorico(movimentos){
+  const status=document.getElementById('histExportStatus');
+  let url,link;
+  try{
+    const registros=movimentos.map(({data,nome,cat,tipo,qtd,motivo})=>({data,nome,cat,tipo,qtd,motivo}));
+    const arquivo=new Blob([JSON.stringify(registros,null,2)+'\n'],{type:'application/json;charset=utf-8'});
+    url=URL.createObjectURL(arquivo);
+    link=document.createElement('a');
+    link.href=url;
+    link.download='historico-movimentacoes.json';
+    link.hidden=true;
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    status.textContent='Download do histórico visível solicitado.';
+  }catch(error){
+    if(url)URL.revokeObjectURL(url);
+    status.textContent='Não foi possível baixar o histórico visível. Tente novamente.';
+  }finally{
+    link?.remove();
+  }
+}
+
 function renderHist(){
+  const baixar=document.getElementById('hBaixar');
+  baixar.disabled=true;
+  baixar.onclick=null;
+  document.getElementById('histExportStatus').textContent='';
   const hist=window.hist;
   // As categorias vêm do histórico, mesmo quando o produto já foi removido.
   const categorySelect=document.getElementById('hCat');
@@ -889,6 +918,10 @@ function renderHist(){
       if(!dateB)return -1;
       return (dateA<dateB?-1:1)*(order==='asc'?1:-1);
     });
+  }
+  if(filtered.length){
+    baixar.disabled=false;
+    baixar.onclick=()=>baixarHistorico(filtered);
   }
   const entradas=filtered.filter(h=>h.tipo==='entrada').length;
   const saidas=filtered.filter(h=>h.tipo==='saida').length;
