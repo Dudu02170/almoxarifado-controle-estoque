@@ -305,6 +305,11 @@ tr:hover td{background:#FAFBFE}
               <option value="repor">Repor</option>
               <option value="zerado">Zerado</option>
             </select>
+            <select id="eOrdem" aria-label="Ordenar produtos">
+              <option value="">Ordem de cadastro</option>
+              <option value="asc">Menor quantidade</option>
+              <option value="desc">Maior quantidade</option>
+            </select>
           </div>
         </div>
         <div id="estoqueTable"></div>
@@ -792,6 +797,7 @@ function populateCatFilters(){
 document.getElementById('eSearch').addEventListener('input',renderEstoque);
 document.getElementById('eCat').addEventListener('change',renderEstoque);
 document.getElementById('eStatus').addEventListener('change',renderEstoque);
+document.getElementById('eOrdem').addEventListener('change',renderEstoque);
 document.getElementById('hSearch').addEventListener('input',renderHist);
 document.getElementById('hTipo').addEventListener('change',renderHist);
 document.getElementById('hCat').addEventListener('change',renderHist);
@@ -824,6 +830,8 @@ function renderEstoque(){
     if(search&&!normalizarBusca(i.nome).includes(search))return false;
     return true;
   });
+  const ordem=document.getElementById('eOrdem').value;
+  if(ordem)filtered.sort((a,b)=>ordem==='asc'?a.qtd-b.qtd:b.qtd-a.qtd);
   document.getElementById('estoqueTable').innerHTML=filtered.length===0
     ?'<div class="empty-state">Nenhum produto encontrado.</div>'
     :`<table><thead><tr><th style="width:38%">Produto</th><th style="width:16%">Categoria</th><th>Qtd</th><th>Min</th><th>Status</th><th>Acoes</th></tr></thead><tbody>

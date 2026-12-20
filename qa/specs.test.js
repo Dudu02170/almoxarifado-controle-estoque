@@ -1151,3 +1151,21 @@ scenario('exporta historico visivel em JSON na ordem da consulta sem gravar',asy
  assert.equal(await p.driver.executeScript('return window.__qaHistoryFiles.length'),1);
  assert.deepEqual(await filterState(p),before);
 });
+
+
+scenario('produtos permite ordenar por quantidade com filtros sem alterar o estoque',async p=>{
+ await login(p);await nav(p,'estoque');const before=await filterState(p);
+ const names=()=>productNames(p,'#estoqueTable');
+ assert.deepEqual(await names(),['Produto QA','Critico QA','Zerado QA']);
+ await p.select('#eOrdem','asc');
+ assert.deepEqual(await names(),['Zerado QA','Critico QA','Produto QA']);
+ const indices=await p.driver.executeScript(`return [...document.querySelectorAll('#estoqueTable button[title="Editar estoque minimo"]')].map(button=>button.getAttribute('onclick'))`);
+ assert.deepEqual(indices,['window.editMinimum(2)','window.editMinimum(1)','window.editMinimum(0)']);
+ await p.select('#eStatus','repor');assert.deepEqual(await names(),['Critico QA']);
+ await p.select('#eStatus','');await p.select('#eOrdem','desc');
+ assert.deepEqual(await names(),['Produto QA','Critico QA','Zerado QA']);
+ await nav(p,'dashboard');await nav(p,'estoque');
+ assert.equal(await (await p.element('#eOrdem')).getAttribute('value'),'desc');
+ await p.select('#eOrdem','');assert.deepEqual(await names(),['Produto QA','Critico QA','Zerado QA']);
+ assert.deepEqual(await filterState(p),before);
+});

@@ -197,3 +197,8 @@ Aceitação — o cenário Selenium verifica a consulta, o resumo, a limpeza por
 ## Baixar o histórico visível em JSON (19/12/2026)
 
 A exportação usa as linhas na ordem da consulta e inclui os seis campos exibidos. Consulta vazia ou período inválido desativam o botão. O teste Selenium confere o arquivo preparado no navegador e a ausência de gravações.
+
+
+## Ordenar produtos por quantidade (20/12/2026)
+
+A tabela de Produtos mantém a ordem de cadastro como padrão e permite ordenar por menor ou maior saldo. A ordem combina com os filtros e preserva as ações por produto e os registros armazenados.
