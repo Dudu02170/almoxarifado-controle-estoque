@@ -1169,3 +1169,28 @@ scenario('produtos permite ordenar por quantidade com filtros sem alterar o esto
  await p.select('#eOrdem','');assert.deepEqual(await names(),['Produto QA','Critico QA','Zerado QA']);
  assert.deepEqual(await filterState(p),before);
 });
+
+
+scenario('limpa filtros de produtos pelo teclado e mantém a ordenacao sem gravar',async p=>{
+ await login(p);await nav(p,'estoque');const before=await filterState(p);
+ const clear=await p.element('#eLimpar');
+ await p.waitText('#estoqueResumo','Produtos: 3 de 3');
+ assert.equal(await clear.isEnabled(),false);
+ await p.select('#eOrdem','asc');
+ await p.select('#eCat','Papelaria');
+ await p.select('#eStatus','repor');
+ await p.fill('#eSearch','inexistente QA');
+ await p.waitText('#estoqueResumo','Produtos: 0 de 3');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),[]);
+ assert.equal(await clear.isEnabled(),true);
+ await clear.sendKeys(Key.ENTER);
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'eSearch');
+ for(const id of ['eSearch','eCat','eStatus']){
+  assert.equal(await (await p.element('#'+id)).getAttribute('value'),'');
+ }
+ assert.equal(await (await p.element('#eOrdem')).getAttribute('value'),'asc');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Zerado QA','Critico QA','Produto QA']);
+ await p.waitText('#estoqueResumo','Produtos: 3 de 3');
+ assert.equal(await clear.isEnabled(),false);
+ assert.deepEqual(await filterState(p),before);
+});

@@ -310,8 +310,10 @@ tr:hover td{background:#FAFBFE}
               <option value="asc">Menor quantidade</option>
               <option value="desc">Maior quantidade</option>
             </select>
+            <button type="button" class="btn-sec" id="eLimpar" aria-controls="estoqueTable" disabled>Limpar filtros</button>
           </div>
         </div>
+        <p id="estoqueResumo" role="status" style="margin:12px 16px;color:var(--muted);font-size:13px"></p>
         <div id="estoqueTable"></div>
       </div>
     </div>
@@ -794,6 +796,12 @@ function populateCatFilters(){
 }
 
 // Os filtros chamam funções locais ao módulo, sem callbacks inline no HTML.
+const estoqueFilterIds=['eSearch','eCat','eStatus'];
+document.getElementById('eLimpar').addEventListener('click',()=>{
+  for(const id of estoqueFilterIds)document.getElementById(id).value='';
+  renderEstoque();
+  document.getElementById('eSearch').focus();
+});
 document.getElementById('eSearch').addEventListener('input',renderEstoque);
 document.getElementById('eCat').addEventListener('change',renderEstoque);
 document.getElementById('eStatus').addEventListener('change',renderEstoque);
@@ -830,6 +838,8 @@ function renderEstoque(){
     if(search&&!normalizarBusca(i.nome).includes(search))return false;
     return true;
   });
+  document.getElementById('eLimpar').disabled=!estoqueFilterIds.some(id=>document.getElementById(id).value);
+  document.getElementById('estoqueResumo').textContent=`Produtos: ${filtered.length} de ${items.length}`;
   const ordem=document.getElementById('eOrdem').value;
   if(ordem)filtered.sort((a,b)=>ordem==='asc'?a.qtd-b.qtd:b.qtd-a.qtd);
   document.getElementById('estoqueTable').innerHTML=filtered.length===0
