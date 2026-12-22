@@ -703,7 +703,8 @@ onAuthStateChanged(auth, async user=>{
 
 // ── Render ────────────────────────────────────────────────
 function renderAll(){
-  renderDash();renderEstoque();renderHist();renderRepos();renderCad();renderPedido();populateCatFilters();
+  populateCatFilters();
+  renderDash();renderEstoque();renderHist();renderRepos();renderCad();renderPedido();
 }
 
 function movimentoVisual(tipo){

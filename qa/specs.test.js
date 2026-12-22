@@ -1194,3 +1194,23 @@ scenario('limpa filtros de produtos pelo teclado e mantém a ordenacao sem grava
  assert.equal(await clear.isEnabled(),false);
  assert.deepEqual(await filterState(p),before);
 });
+
+
+scenario('sincronizacao que remove a categoria ativa atualiza tabela resumo e botao de limpeza',async p=>{
+ await login(p);await nav(p,'estoque');
+ const before=await filterState(p);
+ await p.select('#eCat','Papelaria');
+ const selected=before.items.filter(i=>i.cat==='Papelaria').map(i=>i.nome);
+ assert.ok(selected.length>0&&selected.length<before.items.length);
+ assert.deepEqual(await productNames(p,'#estoqueTable'),selected);
+ const items=before.items.map(i=>i.cat==='Papelaria'?{...i,cat:'Categoria nova QA'}:i);
+ const extraCats=before.saved.extraCats.filter(cat=>cat!=='Papelaria');
+ const prepared=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...before.saved,items,extraCats});
+ assert.equal(prepared,'ok');
+ assert.equal(await (await p.element('#eCat')).getAttribute('value'),'');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),items.map(i=>i.nome));
+ await p.waitText('#estoqueResumo','Produtos: '+items.length+' de '+items.length);
+ assert.equal(await (await p.element('#eLimpar')).isEnabled(),false);
+ assert.equal(await (await filterState(p)).writes,before.writes+1);
+ assert.deepEqual((await filterState(p)).saved.items,items);
+});
