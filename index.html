@@ -309,6 +309,7 @@ tr:hover td{background:#FAFBFE}
               <option value="">Ordem de cadastro</option>
               <option value="asc">Menor quantidade</option>
               <option value="desc">Maior quantidade</option>
+              <option value="falta">Maior falta para o mínimo</option>
             </select>
             <button type="button" class="btn-sec" id="eLimpar" aria-controls="estoqueTable" disabled>Limpar filtros</button>
           </div>
@@ -842,7 +843,10 @@ function renderEstoque(){
   document.getElementById('eLimpar').disabled=!estoqueFilterIds.some(id=>document.getElementById(id).value);
   document.getElementById('estoqueResumo').textContent=`Produtos: ${filtered.length} de ${items.length}`;
   const ordem=document.getElementById('eOrdem').value;
-  if(ordem)filtered.sort((a,b)=>ordem==='asc'?a.qtd-b.qtd:b.qtd-a.qtd);
+  if(ordem)filtered.sort((a,b)=>{
+    if(ordem==='falta')return Math.max(0,b.min-b.qtd)-Math.max(0,a.min-a.qtd);
+    return ordem==='asc'?a.qtd-b.qtd:b.qtd-a.qtd;
+  });
   document.getElementById('estoqueTable').innerHTML=filtered.length===0
     ?'<div class="empty-state">Nenhum produto encontrado.</div>'
     :`<table><thead><tr><th style="width:38%">Produto</th><th style="width:16%">Categoria</th><th>Qtd</th><th>Min</th><th>Status</th><th>Acoes</th></tr></thead><tbody>

@@ -1214,3 +1214,22 @@ scenario('sincronizacao que remove a categoria ativa atualiza tabela resumo e bo
  assert.equal(await (await filterState(p)).writes,before.writes+1);
  assert.deepEqual((await filterState(p)).saved.items,items);
 });
+
+scenario('ordena produtos pela falta para o minimo sem alterar saldos',async p=>{
+ await login(p);const initial=await filterState(p);
+ const items=[
+ {nome:'Sobra QA',cat:'Papelaria',qtd:12,min:2},
+ {nome:'Falta pequena QA',cat:'Papelaria',qtd:1,min:3},
+ {nome:'Falta maior QA',cat:'Papelaria',qtd:2,min:10},
+ {nome:'Empate QA',cat:'Papelaria',qtd:0,min:2}];
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,items}),'ok');
+ const before=await filterState(p);await nav(p,'estoque');
+ await p.select('#eOrdem','falta');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Falta maior QA','Falta pequena QA','Empate QA','Sobra QA']);
+ await p.select('#eStatus','repor');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Falta maior QA','Falta pequena QA']);
+ await p.click('#eLimpar');
+ assert.equal(await (await p.element('#eOrdem')).getAttribute('value'),'falta');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Falta maior QA','Falta pequena QA','Empate QA','Sobra QA']);
+ assert.deepEqual(await filterState(p),before);
+});
