@@ -202,3 +202,9 @@ A exportação usa as linhas na ordem da consulta e inclui os seis campos exibid
 ## Ordenar produtos por quantidade (20/12/2026)
 
 A tabela de Produtos mantém a ordem de cadastro como padrão e permite ordenar por menor ou maior saldo. A ordem combina com os filtros e preserva as ações por produto e os registros armazenados.
+
+
+## Produto exato no histórico — 24/12/2026
+O seletor usa os nomes presentes nas movimentações, incluindo produtos removidos do estoque, e combina com busca, categoria, tipo, validade/data e ordenação. A seleção acompanha atualizações enquanto o nome existir no histórico; ao desaparecer, volta a Todos sem limpar os demais critérios. Limpar filtros remove também esse seletor. Consultar não grava dados.
+
+Aceitação: dois Selenium novos distinguem nomes parecidos, conferem resumo/interseção/vazio/limpeza/foco/navegação, nomes literais e seleção preservada após remoção do estoque ou retirada do histórico. Usa nome histórico exato, sem inventar ID: produtos distintos com o mesmo nome não são diferenciados. Suporte/fixtures gerais/dependências preservados. Firestore em memória e dados fictícios; sem Firebase real, backend Java ou e-mails. Conferir Actions/logs no PR #2.

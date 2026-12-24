@@ -1233,3 +1233,58 @@ scenario('ordena produtos pela falta para o minimo sem alterar saldos',async p=>
  assert.deepEqual(await productNames(p,'#estoqueTable'),['Falta maior QA','Falta pequena QA','Empate QA','Sobra QA']);
  assert.deepEqual(await filterState(p),before);
 });
+
+scenario('produto exato do historico distingue nomes parecidos e combina filtros sem gravar',async p=>{
+ await login(p);const initial=await filterState(p);
+ const hist=[
+  {data:'01/01/2026',nome:'Caneta QA',cat:'Papelaria',tipo:'entrada',qtd:2,motivo:'Reposição QA'},
+  {data:'02/01/2026',nome:'Caneta QA extra',cat:'Papelaria',tipo:'entrada',qtd:3,motivo:'Reposição QA'},
+  {data:'03/01/2026',nome:'Caneta QA',cat:'Papelaria',tipo:'saida',qtd:1,motivo:'Consumo QA'},
+  {data:'04/01/2026',nome:'Caneta QA',cat:'Limpeza',tipo:'entrada',qtd:1,motivo:'Reposição QA'}
+ ];
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,hist}),'ok');
+ const before=await filterState(p);await nav(p,'movimentacoes');
+ const names=()=>p.driver.executeScript('return [...document.querySelectorAll("#histTable tbody tr")].map(row=>row.cells[1].textContent)');
+ await p.select('#hProduto','Caneta QA');assert.deepEqual(await names(),['Caneta QA','Caneta QA','Caneta QA']);
+ await p.waitText('#histSummary','Movimentacoes: 3 · Entradas: 2 · Saidas: 1');
+ await p.select('#hCat','Papelaria');await p.select('#hTipo','entrada');await p.fill('#hSearch','reposicao');
+ await period(p,'2026-01-01','2026-01-02');await p.select('#hOrdem','desc');
+ assert.deepEqual(await historyDates(p),['01/01/2026']);assert.deepEqual(await names(),['Caneta QA']);
+ await nav(p,'dashboard');await nav(p,'movimentacoes');
+ assert.equal(await (await p.element('#hProduto')).getAttribute('value'),'Caneta QA');
+ await p.select('#hDataStatus','invalid');assert.deepEqual(await names(),[]);
+ assert.equal(await (await p.element('#hBaixar')).isEnabled(),false);
+ await (await p.element('#hLimpar')).sendKeys(Key.ENTER);
+ assert.equal(await (await p.element('#hProduto')).getAttribute('value'),'');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'hSearch');
+ assert.deepEqual(await names(),hist.map(row=>row.nome));assert.deepEqual(await filterState(p),before);
+});
+
+scenario('produto historico removido preserva nome literal e selecao ate desaparecer do historico',async p=>{
+ await login(p);const initial=await filterState(p),name='Removido <img src=x> "QA" &amp;';
+ const hist=[
+  {data:'01/01/2026',nome:name,cat:'Arquivo QA',tipo:'entrada',qtd:1,motivo:'Arquivo QA'},
+  {data:'02/01/2026',nome:'Outro QA',cat:'Arquivo QA',tipo:'entrada',qtd:2,motivo:'Arquivo QA'}
+ ];
+ const snapshot=next=>p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',next);
+ assert.equal(await snapshot({...initial.saved,hist}),'ok');await nav(p,'movimentacoes');
+ const before=await filterState(p);
+ assert.ok(!before.items.some(item=>item.nome===name));
+ await p.select('#hProduto',name);
+ assert.equal(await p.driver.executeScript('return document.querySelector("#hProduto option:checked").textContent'),name);
+ assert.equal(await p.driver.executeScript('return document.querySelector("#histTable tbody tr").cells[1].textContent'),name);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("#histTable img,#hProduto img").length'),0);
+ assert.deepEqual(await filterState(p),before);
+ assert.equal(await snapshot({...before.saved,items:before.items.slice(1)}),'ok');
+ assert.equal(await (await p.element('#hProduto')).getAttribute('value'),name);
+ await p.select('#hCat','Arquivo QA');await p.select('#hTipo','entrada');await p.fill('#hSearch','Arquivo QA');
+ const changed=await filterState(p);
+ assert.equal(await snapshot({...changed.saved,hist:[hist[1]]}),'ok');
+ assert.equal(await (await p.element('#hProduto')).getAttribute('value'),'');
+ assert.equal(await (await p.element('#hCat')).getAttribute('value'),'Arquivo QA');
+ assert.equal(await (await p.element('#hTipo')).getAttribute('value'),'entrada');
+ assert.equal(await (await p.element('#hSearch')).getAttribute('value'),'Arquivo QA');
+ assert.equal(await p.driver.executeScript('return document.querySelector("#histTable tbody tr").cells[1].textContent'),'Outro QA');
+ const after=await filterState(p);assert.equal(after.writes,before.writes+2);assert.deepEqual(after.saved.hist,[hist[1]]);
+ assert.deepEqual(after.items,before.items.slice(1));
+});

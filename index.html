@@ -326,6 +326,7 @@ tr:hover td{background:#FAFBFE}
           <span class="table-title">Historico de movimentacoes</span>
           <div class="table-filters">
             <input type="text" placeholder="Buscar produto ou motivo..." id="hSearch" aria-label="Buscar produto ou motivo no historico">
+            <select id="hProduto" aria-label="Produto exato do historico"><option value="">Todos os produtos</option></select>
             <select id="hCat" aria-label="Categoria do historico"><option value="">Todas as categorias</option></select>
             <select id="hTipo" aria-label="Tipo da movimentacao">
               <option value="">Todos</option>
@@ -811,10 +812,11 @@ document.getElementById('eOrdem').addEventListener('change',renderEstoque);
 document.getElementById('hSearch').addEventListener('input',renderHist);
 document.getElementById('hTipo').addEventListener('change',renderHist);
 document.getElementById('hCat').addEventListener('change',renderHist);
+document.getElementById('hProduto').addEventListener('change',renderHist);
 document.getElementById('hOrdem').addEventListener('change',renderHist);
 document.getElementById('hDataStatus').addEventListener('change',renderHist);
 document.getElementById('hLimpar').addEventListener('click',()=>{
-  for(const id of ['hSearch','hCat','hTipo','hInicio','hFim','hOrdem','hDataStatus']){
+  for(const id of ['hSearch','hProduto','hCat','hTipo','hInicio','hFim','hOrdem','hDataStatus']){
     document.getElementById(id).value='';
   }
   renderHist();
@@ -902,6 +904,13 @@ function renderHist(){
   baixar.onclick=null;
   document.getElementById('histExportStatus').textContent='';
   const hist=window.hist;
+  // O nome é a referência disponível no histórico, inclusive de produtos removidos.
+  const productSelect=document.getElementById('hProduto');
+  const previousProduct=productSelect.value;
+  const products=[...new Set(hist.map(h=>h.nome).filter(nome=>typeof nome==='string'&&nome))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  productSelect.replaceChildren(new Option('Todos os produtos',''),...products.map(nome=>new Option(nome,nome)));
+  productSelect.value=products.includes(previousProduct)?previousProduct:'';
+  const selProduto=productSelect.value;
   // As categorias vêm do histórico, mesmo quando o produto já foi removido.
   const categorySelect=document.getElementById('hCat');
   const previousCategory=categorySelect.value;
@@ -920,6 +929,7 @@ function renderHist(){
     return;
   }
   const filtered=hist.filter(h=>{
+    if(selProduto&&h.nome!==selProduto)return false;
     if(selCat&&h.cat!==selCat)return false;
     if(selTipo==='outros'&&(h.tipo==='entrada'||h.tipo==='saida'))return false;
     if(selTipo&&selTipo!=='outros'&&h.tipo!==selTipo)return false;
