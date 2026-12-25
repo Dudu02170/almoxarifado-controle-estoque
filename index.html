@@ -1067,7 +1067,7 @@ window.editMinimum=async function(idx){
   const answer=prompt(`Estoque minimo de "${item.nome}" (zero ou maior):`,String(item.min));
   if(answer===null)return;
   const input=answer.trim(),min=Number(input);
-  if(!input||!Number.isFinite(min)||min<0){alert('Informe um estoque minimo valido, maior ou igual a zero.');return;}
+  if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(input)||!Number.isFinite(min)||min<0){alert('Informe um estoque minimo valido, maior ou igual a zero.');return;}
   if(min===item.min)return;
   const nextItems=window.items.map((current,index)=>index===idx?{...current,min}:current);
   const controls=Array.from(document.querySelectorAll('button[onclick^="window.editMinimum("]')).map(el=>({el,disabled:el.disabled,label:el.textContent}));

@@ -1288,3 +1288,24 @@ scenario('produto historico removido preserva nome literal e selecao ate desapar
  const after=await filterState(p);assert.equal(after.writes,before.writes+2);assert.deepEqual(after.saved.hist,[hist[1]]);
  assert.deepEqual(after.items,before.items.slice(1));
 });
+
+scenario('minimo rejeita hexadecimal binario e octal sem gravar e recupera com decimal',async p=>{
+ await login(p,'/?qaHistory=dates');await nav(p,'estoque');
+ await p.fill('#eSearch','Produto QA');await p.select('#eCat','Papelaria');await p.select('#eStatus','ok');
+ const before=await filterState(p),button='#estoqueTable button[onclick="window.editMinimum(0)"]';
+ for(const invalid of ['0x10','0X10','0b11','0B11','0o10','0O10']){
+  await minimumPrompt(p,button,invalid);await p.alert(/estoque minimo valido/);
+  assert.deepEqual(await filterState(p),before);
+  assert.deepEqual(await productNames(p,'#estoqueTable'),['Produto QA']);
+  assert.equal(await (await p.element(button)).isEnabled(),true);
+  assert.equal(await (await p.element('#eSearch')).getAttribute('value'),'Produto QA');
+  assert.equal(await (await p.element('#eCat')).getAttribute('value'),'Papelaria');
+  assert.equal(await (await p.element('#eStatus')).getAttribute('value'),'ok');
+ }
+ await minimumPrompt(p,button,' +1.25e1 ');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1&&window.items[0].min===12.5'),10000);
+ await expectMinimumState(p,before,0,12.5,1);
+ await p.waitText('#estoqueTable','Nenhum produto encontrado.');
+ assert.equal(await (await p.element('#eStatus')).getAttribute('value'),'ok');
+ await p.select('#eStatus','repor');assert.deepEqual(await productNames(p,'#estoqueTable'),['Produto QA']);
+});

@@ -208,3 +208,12 @@ A tabela de Produtos mantém a ordem de cadastro como padrão e permite ordenar 
 O seletor usa os nomes presentes nas movimentações, incluindo produtos removidos do estoque, e combina com busca, categoria, tipo, validade/data e ordenação. A seleção acompanha atualizações enquanto o nome existir no histórico; ao desaparecer, volta a Todos sem limpar os demais critérios. Limpar filtros remove também esse seletor. Consultar não grava dados.
 
 Aceitação: dois Selenium novos distinguem nomes parecidos, conferem resumo/interseção/vazio/limpeza/foco/navegação, nomes literais e seleção preservada após remoção do estoque ou retirada do histórico. Usa nome histórico exato, sem inventar ID: produtos distintos com o mesmo nome não são diferenciados. Suporte/fixtures gerais/dependências preservados. Firestore em memória e dados fictícios; sem Firebase real, backend Java ou e-mails. Conferir Actions/logs no PR #2.
+
+
+## QA-EST-013 — Mínimo textual em outra base (25/12/2026)
+
+O prompt convertia 0x10, 0b11 e 0o10 em 16, 3 e 8, podendo gravar limites diferentes do formato decimal informado ao usuário. A edição agora exige sintaxe decimal antes da conversão. Conserva zero, frações com ponto, sinais, expoente decimal, espaços externos, valor inalterado e validação de número finito não negativo; não muda dados existentes ou fórmulas de reposição.
+
+Aceitação: um Selenium novo recusa seis variantes sem gravação ou mudança de produtos/histórico/filtros e recupera com decimal, recalculando a situação. Os 64 cenários anteriores e asserções permanecem. Sonda local do método real com DOM mínimo reproduziu seis conversões antigas, seis recusas depois e oito entradas decimais equivalentes; não constitui navegador. Sintaxe aprovada; conferir 65 cenários previstos e logs no Actions/PR #2.
+
+Limites: Chrome com Firebase em memória e dados fictícios, sem Firebase real, concorrência, backend Java ou envio de e-mail. Sem migração ou dependência nova. Branch fix/filtros-estoque-historico, PR #2 para qa/test-automation e dependente do PR #1 aberto; fora da main.
