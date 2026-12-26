@@ -217,3 +217,12 @@ O prompt convertia 0x10, 0b11 e 0o10 em 16, 3 e 8, podendo gravar limites difere
 Aceitação: um Selenium novo recusa seis variantes sem gravação ou mudança de produtos/histórico/filtros e recupera com decimal, recalculando a situação. Os 64 cenários anteriores e asserções permanecem. Sonda local do método real com DOM mínimo reproduziu seis conversões antigas, seis recusas depois e oito entradas decimais equivalentes; não constitui navegador. Sintaxe aprovada; conferir 65 cenários previstos e logs no Actions/PR #2.
 
 Limites: Chrome com Firebase em memória e dados fictícios, sem Firebase real, concorrência, backend Java ou envio de e-mail. Sem migração ou dependência nova. Branch fix/filtros-estoque-historico, PR #2 para qa/test-automation e dependente do PR #1 aberto; fora da main.
+
+
+## QA-EST-014 — Impressão com pop-up bloqueado (26/12/2026)
+
+Reproduzido TypeError no método printPedido quando window.open retorna null. A ação agora informa que é necessário permitir pop-ups e tentar novamente, sem acessar document inexistente. O pedido e os dados permanecem; a tentativa seguinte usa o fluxo de impressão existente.
+
+Aceitação: um Selenium novo cobre clique real no botão com abertura bloqueada, aviso, ausência de erro global/gravação e recuperação com documento de impressão capturado, título e itens críticos esperados. Os 65 cenários anteriores ficam intactos. Sonda local do método real reproduziu o erro antigo e verificou bloqueio/recuperação com janela fictícia. Conferir 66 cenários e logs no Actions/PR #2.
+
+Limites: janela/documento de impressão controlados no teste, sem impressora/diálogo real, Firebase real ou e-mail externo. Sem dependência nova. Branch fix/filtros-estoque-historico para qa/test-automation, PR #1 ainda aberto; fora da main.

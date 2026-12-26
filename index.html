@@ -1210,6 +1210,7 @@ window.printPedido=function(){
     <td>${i.qtd<=0?'ZERADO':'REPOR'}</td>
   </tr>`).join('');
   const win=window.open('','_blank');
+  if(!win){alert('Nao foi possivel abrir a impressao. Permita pop-ups para este site e tente novamente.');return;}
   win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
   <title>Pedido de Compra</title>
   <style>

@@ -1309,3 +1309,31 @@ scenario('minimo rejeita hexadecimal binario e octal sem gravar e recupera com d
  assert.equal(await (await p.element('#eStatus')).getAttribute('value'),'ok');
  await p.select('#eStatus','repor');assert.deepEqual(await productNames(p,'#estoqueTable'),['Produto QA']);
 });
+
+scenario('impressao bloqueada informa como recuperar sem excecao ou gravacao',async p=>{
+ await login(p);await nav(p,'pedido');const before=await filterState(p);
+ await p.driver.executeScript(`
+  window.__qaPrintErrors=[];
+  window.addEventListener('error',e=>window.__qaPrintErrors.push(e.message));
+  window.__qaOriginalOpen=window.open;
+  window.open=()=>null;
+ `);
+ await p.click('button[onclick="window.printPedido()"]');
+ await p.alert(/Permita pop-ups/);
+ assert.deepEqual(await p.driver.executeScript('return window.__qaPrintErrors'),[]);
+ assert.deepEqual(await filterState(p),before);
+ const recovered=await p.driver.executeScript(`
+  let html='',closed=false;
+  try{
+   window.open=()=>({document:{write(value){html+=value;},close(){closed=true;}}});
+   window.printPedido();
+   const doc=new DOMParser().parseFromString(html,'text/html');
+   return {closed,title:doc.title,names:[...doc.querySelectorAll('tbody tr')].map(row=>row.cells[0].textContent)};
+  }finally{window.open=window.__qaOriginalOpen;}
+ `);
+ assert.equal(recovered.closed,true);
+ assert.equal(recovered.title,'Pedido de Compra');
+ assert.deepEqual(recovered.names,before.items.filter(i=>i.qtd<=0||i.qtd<=i.min).sort((a,b)=>a.qtd-b.qtd).map(i=>i.nome));
+ assert.deepEqual(await p.driver.executeScript('return window.__qaPrintErrors'),[]);
+ assert.deepEqual(await filterState(p),before);
+});
