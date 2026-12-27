@@ -1337,3 +1337,26 @@ scenario('impressao bloqueada informa como recuperar sem excecao ou gravacao',as
  assert.deepEqual(await p.driver.executeScript('return window.__qaPrintErrors'),[]);
  assert.deepEqual(await filterState(p),before);
 });
+
+scenario('movimentacao sem efeito no saldo arredondado recusa sem historico e recupera',async p=>{
+ await login(p);const before=await filterState(p);
+ await p.click('button[onclick="openMov()"]');await p.select('#mItem','Produto QA');
+ for(const type of ['entrada','saida']){
+  await p.click(type==='entrada'?'#btnEntrada':'#btnSaida');
+  for(const value of ['0.001','0.0000000001']){
+   await p.fill('#mQtd',value);await p.click('button[onclick="confirmarMov()"]');
+   await p.alert(/nao altera o saldo/);
+   assert.deepEqual(await filterState(p),before);
+   assert.equal(await (await p.element('button[onclick="confirmarMov()"]')).isEnabled(),true);
+  }
+ }
+ await p.click('#btnEntrada');await p.fill('#mQtd','1');await p.fill('#mMotivo','Recuperacao QA');
+ await p.click('button[onclick="confirmarMov()"]');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===1'),10000);
+ const after=await filterState(p);
+ assert.deepEqual(after.items,before.items.map(i=>i.nome==='Produto QA'?{...i,qtd:i.qtd+1}:i));
+ assert.equal(after.hist.length,before.hist.length+1);
+ assert.equal(after.hist[0].qtd,1);assert.equal(after.hist[0].tipo,'entrada');
+ assert.equal(after.hist[0].motivo,'Recuperacao QA');
+ assert.deepEqual(after.hist.slice(1),before.hist);
+});

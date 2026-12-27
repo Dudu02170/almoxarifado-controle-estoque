@@ -226,3 +226,12 @@ Reproduzido TypeError no método printPedido quando window.open retorna null. A 
 Aceitação: um Selenium novo cobre clique real no botão com abertura bloqueada, aviso, ausência de erro global/gravação e recuperação com documento de impressão capturado, título e itens críticos esperados. Os 65 cenários anteriores ficam intactos. Sonda local do método real reproduziu o erro antigo e verificou bloqueio/recuperação com janela fictícia. Conferir 66 cenários e logs no Actions/PR #2.
 
 Limites: janela/documento de impressão controlados no teste, sem impressora/diálogo real, Firebase real ou e-mail externo. Sem dependência nova. Branch fix/filtros-estoque-historico para qa/test-automation, PR #1 ainda aberto; fora da main.
+
+
+## QA-EST-015 — Movimentação sem efeito no saldo (27/12/2026)
+
+Uma quantidade positiva menor que a precisão de duas casas podia criar histórico mantendo o saldo inalterado. Agora o saldo arredondado é conferido antes de salvar; se for igual ao saldo atual, a ação informa o problema e mantém formulário, estoque e histórico. Quantidades finitas que mudam o saldo conservam o fluxo e arredondamento existentes.
+
+Aceitação: um Selenium novo cobre entrada/saída com duas quantidades sem efeito, zero gravações/histórico e recuperação com entrada válida, uma gravação e histórico correto; os 66 anteriores permanecem, 67 previstos. Sintaxe aprovada. Conferir Actions/logs no PR #2. Não redefine unidade nem repara registros antigos.
+
+Limites: Chrome com Firebase em memória, sem SDK/regras/concorrência reais, backend Java ou e-mail. Sem migração ou dependência nova. Branch fix/filtros-estoque-historico para qa/test-automation, PR #1 aberto; fora da main.
