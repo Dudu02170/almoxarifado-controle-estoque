@@ -1360,3 +1360,19 @@ scenario('movimentacao sem efeito no saldo arredondado recusa sem historico e re
  assert.equal(after.hist[0].motivo,'Recuperacao QA');
  assert.deepEqual(after.hist.slice(1),before.hist);
 });
+
+scenario('ordena produtos por nome natural preserva filtros dados e identidade das acoes',async p=>{
+ await login(p);const initial=await filterState(p);
+ const items=[{nome:'Item 10 QA',cat:'Papelaria',qtd:5,min:1},{nome:'Item 2 QA',cat:'Papelaria',qtd:0,min:1},{nome:'Zebra QA',cat:'Limpeza',qtd:5,min:1}];
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,items}),'ok');
+ const before=await filterState(p);await nav(p,'estoque');
+ await p.select('#eOrdem','nome');assert.deepEqual(await productNames(p,'#estoqueTable'),['Item 2 QA','Item 10 QA','Zebra QA']);
+ assert.equal(await p.driver.executeScript('return document.querySelector("#estoqueTable tbody tr button").getAttribute("onclick")'),'window.editMinimum(1)');
+ await p.select('#eOrdem','nome-desc');assert.deepEqual(await productNames(p,'#estoqueTable'),['Zebra QA','Item 10 QA','Item 2 QA']);
+ await p.select('#eCat','Papelaria');await p.fill('#eSearch','Item');await p.select('#eStatus','zerado');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Item 2 QA']);
+ await p.click('#eLimpar');assert.equal(await (await p.element('#eOrdem')).getAttribute('value'),'nome-desc');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Zebra QA','Item 10 QA','Item 2 QA']);
+ await nav(p,'dashboard');await nav(p,'estoque');assert.equal(await (await p.element('#eOrdem')).getAttribute('value'),'nome-desc');
+ assert.deepEqual(await filterState(p),before);
+});

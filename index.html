@@ -310,6 +310,8 @@ tr:hover td{background:#FAFBFE}
               <option value="asc">Menor quantidade</option>
               <option value="desc">Maior quantidade</option>
               <option value="falta">Maior falta para o mínimo</option>
+              <option value="nome">Nome (A–Z)</option>
+              <option value="nome-desc">Nome (Z–A)</option>
             </select>
             <button type="button" class="btn-sec" id="eLimpar" aria-controls="estoqueTable" disabled>Limpar filtros</button>
           </div>
@@ -846,6 +848,7 @@ function renderEstoque(){
   document.getElementById('estoqueResumo').textContent=`Produtos: ${filtered.length} de ${items.length}`;
   const ordem=document.getElementById('eOrdem').value;
   if(ordem)filtered.sort((a,b)=>{
+    if(ordem==='nome'||ordem==='nome-desc')return a.nome.localeCompare(b.nome,'pt-BR',{sensitivity:'base',numeric:true})*(ordem==='nome-desc'?-1:1);
     if(ordem==='falta')return Math.max(0,b.min-b.qtd)-Math.max(0,a.min-a.qtd);
     return ordem==='asc'?a.qtd-b.qtd:b.qtd-a.qtd;
   });

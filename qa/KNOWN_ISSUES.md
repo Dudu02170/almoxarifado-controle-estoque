@@ -235,3 +235,8 @@ Uma quantidade positiva menor que a precisão de duas casas podia criar históri
 Aceitação: um Selenium novo cobre entrada/saída com duas quantidades sem efeito, zero gravações/histórico e recuperação com entrada válida, uma gravação e histórico correto; os 66 anteriores permanecem, 67 previstos. Sintaxe aprovada. Conferir Actions/logs no PR #2. Não redefine unidade nem repara registros antigos.
 
 Limites: Chrome com Firebase em memória, sem SDK/regras/concorrência reais, backend Java ou e-mail. Sem migração ou dependência nova. Branch fix/filtros-estoque-historico para qa/test-automation, PR #1 aberto; fora da main.
+
+
+## 28/12/2026 — Ordenar produtos por nome
+
+A tabela oferece Nome A–Z/Z–A, com comparação pt-BR, acentos/caixa equivalentes e números naturais. A projeção combina filtros, mantém índice original nas ações e não reordena dados salvos. Limpar filtros mantém a ordenação. Um Selenium novo cobre números 2/10, ambos os sentidos, interseção de filtros, limpeza/navegação, identidade da ação e estado/gravações completos intactos. Os 67 anteriores permanecem; 68 previstos. Sintaxe aprovada; conferir Actions/logs no PR #2. Chrome/Firebase em memória, sem backend Java ou integração real, migração, dependência ou e-mail. Branch fix/filtros-estoque-historico para qa/test-automation, PR #1 aberto; fora da main.
