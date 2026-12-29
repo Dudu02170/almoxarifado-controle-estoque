@@ -55,3 +55,6 @@ Quantidades inválidas em movimentações legadas aparecem como **Quantidade inv
 
 
 A busca do histórico aceita nome do produto ou motivo da movimentação, ignorando caixa e acentos. Combina categoria, tipo e período e não altera dados ou saldos.
+
+
+Em **Produtos**, o filtro de estoque mínimo permite localizar itens com **Mínimo zero** ou **Mínimo maior que zero**, combinando busca, categoria, situação e ordenação. Limpar filtros restaura Todos os mínimos. Consultar não altera saldos, limites ou histórico; uma edição confirmada do mínimo atualiza a consulta.

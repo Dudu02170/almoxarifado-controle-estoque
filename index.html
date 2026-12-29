@@ -305,6 +305,11 @@ tr:hover td{background:#FAFBFE}
               <option value="repor">Repor</option>
               <option value="zerado">Zerado</option>
             </select>
+            <select id="eMinimo" aria-label="Estoque minimo dos produtos">
+              <option value="">Todos os minimos</option>
+              <option value="zero">Minimo zero</option>
+              <option value="positivo">Minimo maior que zero</option>
+            </select>
             <select id="eOrdem" aria-label="Ordenar produtos">
               <option value="">Ordem de cadastro</option>
               <option value="asc">Menor quantidade</option>
@@ -801,7 +806,7 @@ function populateCatFilters(){
 }
 
 // Os filtros chamam funções locais ao módulo, sem callbacks inline no HTML.
-const estoqueFilterIds=['eSearch','eCat','eStatus'];
+const estoqueFilterIds=['eSearch','eCat','eStatus','eMinimo'];
 document.getElementById('eLimpar').addEventListener('click',()=>{
   for(const id of estoqueFilterIds)document.getElementById(id).value='';
   renderEstoque();
@@ -810,6 +815,7 @@ document.getElementById('eLimpar').addEventListener('click',()=>{
 document.getElementById('eSearch').addEventListener('input',renderEstoque);
 document.getElementById('eCat').addEventListener('change',renderEstoque);
 document.getElementById('eStatus').addEventListener('change',renderEstoque);
+document.getElementById('eMinimo').addEventListener('change',renderEstoque);
 document.getElementById('eOrdem').addEventListener('change',renderEstoque);
 document.getElementById('hSearch').addEventListener('input',renderHist);
 document.getElementById('hTipo').addEventListener('change',renderHist);
@@ -838,7 +844,9 @@ function renderEstoque(){
   const search=normalizarBusca(document.getElementById('eSearch')?.value);
   const selCat=document.getElementById('eCat')?.value||'';
   const selSt=document.getElementById('eStatus')?.value||'';
+  const selMin=document.getElementById('eMinimo').value;
   const filtered=items.filter(i=>{
+    if(selMin&&(!Number.isFinite(i.min)||(selMin==='zero'?i.min!==0:i.min<=0)))return false;
     if(selCat&&i.cat!==selCat)return false;
     if(selSt&&st(i)!==selSt)return false;
     if(search&&!normalizarBusca(i.nome).includes(search))return false;

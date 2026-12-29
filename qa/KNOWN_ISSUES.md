@@ -240,3 +240,12 @@ Limites: Chrome com Firebase em memória, sem SDK/regras/concorrência reais, ba
 ## 28/12/2026 — Ordenar produtos por nome
 
 A tabela oferece Nome A–Z/Z–A, com comparação pt-BR, acentos/caixa equivalentes e números naturais. A projeção combina filtros, mantém índice original nas ações e não reordena dados salvos. Limpar filtros mantém a ordenação. Um Selenium novo cobre números 2/10, ambos os sentidos, interseção de filtros, limpeza/navegação, identidade da ação e estado/gravações completos intactos. Os 67 anteriores permanecem; 68 previstos. Sintaxe aprovada; conferir Actions/logs no PR #2. Chrome/Firebase em memória, sem backend Java ou integração real, migração, dependência ou e-mail. Branch fix/filtros-estoque-historico para qa/test-automation, PR #1 aberto; fora da main.
+
+
+## 29/12/2026 — Consultar produtos por estoque mínimo
+
+Produtos oferece Todos os mínimos, Mínimo zero e Mínimo maior que zero. O critério exige mínimo numérico finito, sem converter valores legados; a opção Todos mantém o comportamento existente. Combina busca/categoria/situação/ordenação e resumo, permanece ao navegar/redesenhar e é removido ao limpar filtros, preservando ordenação e foco na busca. Não muda regras de situação ou reposição.
+
+Aceitação: um Selenium novo, 69 previstos com os 68 anteriores intactos, verifica mínimo zero e fracionário positivo, interseção/vazio/resumo, índice correto da ação, limpeza por teclado, navegação e ausência de gravações ao consultar. Edição confirmada de 2.5 para zero reaplica o filtro; saldo/histórico/outros produtos ficam preservados. Fixtures/adaptadores/dependências gerais intactos. Conferir regressão integral e logs no Actions/PR #2.
+
+Limites: Chrome com Firebase em memória e Chart stub, sem SDK/regras/concorrência reais, backend Java ou e-mail. Não migra nem repara mínimos legados. Branch fix/filtros-estoque-historico para qa/test-automation, dependente do PR #1 aberto; fora da main.

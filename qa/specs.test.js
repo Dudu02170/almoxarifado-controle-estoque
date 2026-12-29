@@ -1376,3 +1376,45 @@ scenario('ordena produtos por nome natural preserva filtros dados e identidade d
  await nav(p,'dashboard');await nav(p,'estoque');assert.equal(await (await p.element('#eOrdem')).getAttribute('value'),'nome-desc');
  assert.deepEqual(await filterState(p),before);
 });
+
+scenario('filtrar minimo zero ou positivo combina consulta sem gravar e acompanha edicao confirmada',async p=>{
+ await login(p,'/?qaHistory=dates');const initial=await filterState(p);
+ const items=[
+  {nome:'Sem minimo 10 QA',cat:'Papelaria',qtd:5,min:0},
+  {nome:'Sem minimo 2 QA',cat:'Producao',qtd:0,min:0},
+  {nome:'Com minimo A QA',cat:'Papelaria',qtd:1,min:2.5},
+  {nome:'Com minimo B QA',cat:'Limpeza',qtd:8,min:2.5}
+ ];
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,items}),'ok');
+ const before=await filterState(p);await nav(p,'estoque');
+ await p.select('#eOrdem','nome');await p.select('#eMinimo','zero');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Sem minimo 2 QA','Sem minimo 10 QA']);
+ await p.waitText('#estoqueResumo','Produtos: 2 de 4');
+ assert.equal(await p.driver.executeScript('return document.querySelector("#estoqueTable tbody tr button").getAttribute("onclick")'),'window.editMinimum(1)');
+ await p.fill('#eSearch','SEM MINIMO');await p.select('#eCat','Producao');await p.select('#eStatus','zerado');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Sem minimo 2 QA']);
+ await p.select('#eStatus','ok');await p.waitText('#estoqueTable','Nenhum produto encontrado.');
+ await p.waitText('#estoqueResumo','Produtos: 0 de 4');
+ await (await p.element('#eLimpar')).sendKeys(Key.ENTER);
+ assert.equal(await (await p.element('#eMinimo')).getAttribute('value'),'');
+ assert.equal(await (await p.element('#eOrdem')).getAttribute('value'),'nome');
+ assert.equal(await p.driver.executeScript('return document.activeElement.id'),'eSearch');
+ assert.equal(await (await p.element('#eLimpar')).isEnabled(),false);
+ assert.equal((await productNames(p,'#estoqueTable')).length,4);
+ await p.select('#eMinimo','positivo');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Com minimo A QA','Com minimo B QA']);
+ await nav(p,'dashboard');await nav(p,'estoque');
+ assert.equal(await (await p.element('#eMinimo')).getAttribute('value'),'positivo');
+ await p.select('#eStatus','repor');await p.select('#eCat','Papelaria');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Com minimo A QA']);
+ assert.deepEqual(await filterState(p),before);
+ await minimumPrompt(p,'#estoqueTable button[onclick="window.editMinimum(2)"]','0');
+ await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===2&&window.items[2].min===0'),10000);
+ const after=await expectMinimumState(p,before,2,0,2);
+ await p.waitText('#estoqueTable','Nenhum produto encontrado.');
+ assert.equal(await (await p.element('#eMinimo')).getAttribute('value'),'positivo');
+ await p.click('#eLimpar');await p.select('#eMinimo','zero');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),['Com minimo A QA','Sem minimo 2 QA','Sem minimo 10 QA']);
+ await p.waitText('#estoqueResumo','Produtos: 3 de 4');
+ assert.deepEqual(await filterState(p),after);
+});
