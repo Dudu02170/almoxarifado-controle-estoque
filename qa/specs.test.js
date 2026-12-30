@@ -1418,3 +1418,62 @@ scenario('filtrar minimo zero ou positivo combina consulta sem gravar e acompanh
  await p.waitText('#estoqueResumo','Produtos: 3 de 4');
  assert.deepEqual(await filterState(p),after);
 });
+
+
+scenario('baixa produtos visiveis com filtros ordem e valores completos sem gravar',async p=>{
+ await login(p);const initial=await filterState(p);
+ const items=[
+  {nome:'Álcool 10 QA',cat:'Limpeza',qtd:1.25,min:2.5,interno:'nao exportar'},
+  {nome:'Álcool 2 QA <teste> "aspas"',cat:'Limpeza',qtd:1.12,min:2.5},
+  {nome:'Álcool zerado QA',cat:'Limpeza',qtd:0,min:0},
+  {nome:'Produto fora QA',cat:'Papelaria',qtd:10,min:1}
+ ];
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,items}),'ok');
+ const before=await filterState(p);await nav(p,'estoque');
+ await p.select('#eCat','Limpeza');await p.select('#eStatus','repor');await p.select('#eMinimo','positivo');
+ await p.fill('#eSearch','ALCOOL');await p.select('#eOrdem','nome');
+ assert.deepEqual(await productNames(p,'#estoqueTable'),[items[1].nome,items[0].nome]);
+ await p.driver.executeScript(`window.__qaStockFiles=[];
+  const create=URL.createObjectURL;
+  URL.createObjectURL=function(blob){window.__qaStockBlob=blob;return create.call(URL,blob);};
+  HTMLAnchorElement.prototype.click=function(){window.__qaStockFiles.push({name:this.download,blob:window.__qaStockBlob});};`);
+ const read=()=>p.driver.executeAsyncScript('const done=arguments[arguments.length-1],file=window.__qaStockFiles.at(-1);file.blob.text().then(raw=>done({name:file.name,type:file.blob.type,rows:JSON.parse(raw)}),e=>done(String(e)))');
+ const expected=i=>({nome:i.nome,cat:i.cat,qtd:i.qtd,min:i.min,status:'repor'});
+ await p.click('#eBaixar');await p.waitText('#estoqueExportStatus','Download dos produtos visíveis solicitado.');
+ assert.deepEqual(await read(),{name:'produtos-visiveis.json',type:'application/json;charset=utf-8',rows:[expected(items[1]),expected(items[0])]});
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("a[download=\\"produtos-visiveis.json\\"]").length'),0);
+ await p.select('#eOrdem','desc');await p.click('#eBaixar');
+ assert.deepEqual((await read()).rows,[expected(items[0]),expected(items[1])]);
+ await p.fill('#eSearch','inexistente QA');
+ assert.equal(await (await p.element('#eBaixar')).isEnabled(),false);
+ assert.equal(await p.driver.executeScript('return document.querySelector("#estoqueExportStatus").textContent'),'');
+ assert.equal(await p.driver.executeScript('return window.__qaStockFiles.length'),2);
+ await p.click('#eLimpar');await p.select('#eStatus','zerado');await p.click('#eBaixar');
+ assert.deepEqual((await read()).rows,[{nome:items[2].nome,cat:'Limpeza',qtd:0,min:0,status:'zerado'}]);
+ assert.deepEqual(await filterState(p),before);
+});
+
+scenario('falha ao baixar produtos limpa recursos e permite nova tentativa apos snapshot',async p=>{
+ await login(p);await nav(p,'estoque');await p.select('#eStatus','repor');
+ const before=await filterState(p);
+ await p.driver.executeScript(`window.__qaStockUrls=[];window.__qaStockRevoked=[];window.__qaStockFiles=[];
+  const create=URL.createObjectURL,revoke=URL.revokeObjectURL;
+  URL.createObjectURL=function(blob){const url=create.call(URL,blob);window.__qaStockUrls.push(url);window.__qaStockBlob=blob;return url;};
+  URL.revokeObjectURL=function(url){window.__qaStockRevoked.push(url);return revoke.call(URL,url);};
+  HTMLAnchorElement.prototype.click=function(){throw new Error('falha de download QA');};`);
+ await p.click('#eBaixar');await p.waitText('#estoqueExportStatus','Não foi possível baixar os produtos visíveis. Tente novamente.');
+ assert.deepEqual(await p.driver.executeScript('return window.__qaStockRevoked'),await p.driver.executeScript('return window.__qaStockUrls'));
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("a[download=\\"produtos-visiveis.json\\"]").length'),0);
+ assert.equal(await (await p.element('#eBaixar')).isEnabled(),true);
+ assert.deepEqual(await filterState(p),before);
+ const items=before.items.map(i=>i.nome==='Critico QA'?{...i,qtd:1.75}:i);
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...before.saved,items}),'ok');
+ const after=await filterState(p);
+ assert.equal(await (await p.element('#eStatus')).getAttribute('value'),'repor');
+ await p.driver.executeScript('HTMLAnchorElement.prototype.click=function(){window.__qaStockFiles.push({name:this.download,blob:window.__qaStockBlob});};');
+ await p.click('#eBaixar');await p.waitText('#estoqueExportStatus','Download dos produtos visíveis solicitado.');
+ const rows=await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];window.__qaStockFiles[0].blob.text().then(raw=>done(JSON.parse(raw)),e=>done(String(e)))');
+ assert.deepEqual(rows,[{nome:'Critico QA',cat:'Papelaria',qtd:1.75,min:3,status:'repor'}]);
+ assert.equal(await p.driver.executeScript('return document.querySelectorAll("a[download=\\"produtos-visiveis.json\\"]").length'),0);
+ assert.deepEqual(await filterState(p),after);
+});

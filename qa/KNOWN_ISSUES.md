@@ -249,3 +249,12 @@ Produtos oferece Todos os mínimos, Mínimo zero e Mínimo maior que zero. O cri
 Aceitação: um Selenium novo, 69 previstos com os 68 anteriores intactos, verifica mínimo zero e fracionário positivo, interseção/vazio/resumo, índice correto da ação, limpeza por teclado, navegação e ausência de gravações ao consultar. Edição confirmada de 2.5 para zero reaplica o filtro; saldo/histórico/outros produtos ficam preservados. Fixtures/adaptadores/dependências gerais intactos. Conferir regressão integral e logs no Actions/PR #2.
 
 Limites: Chrome com Firebase em memória e Chart stub, sem SDK/regras/concorrência reais, backend Java ou e-mail. Não migra nem repara mínimos legados. Branch fix/filtros-estoque-historico para qa/test-automation, dependente do PR #1 aberto; fora da main.
+
+
+## 30/12/2026 — Baixar produtos visíveis em JSON
+
+A exportação acompanha busca, categoria, situação, mínimo e ordenação da tabela. Inclui somente nome, categoria, quantidade armazenada (sem arredondar), mínimo e código de situação. Não é backup/importação do banco. Consulta vazia desativa o botão; redesenhar limpa o aviso. Falha informa erro, remove link/revoga URL e permite tentar novamente.
+
+Aceitação: dois Selenium novos conferem JSON/ordem/campos literais/valores fracionários, exclusão de campos internos, vazio/limpeza, falha controlada e recuperação após snapshot, sem gravações da consulta. Os 69 casos anteriores permanecem, 71 previstos; conferir Actions/logs. Sintaxe e sonda do código real com DOM mínimo aprovadas.
+
+Limites: Chrome isolado e Firestore em memória; teste captura Blob e clique do download, sem comprovar gravação no disco do usuário, Firebase real, backend Java ou e-mail. Sem migração ou dependência nova. Branch fix/filtros-estoque-historico, PR #2 para qa/test-automation depende do PR #1 aberto; fora da main.

@@ -318,10 +318,12 @@ tr:hover td{background:#FAFBFE}
               <option value="nome">Nome (A–Z)</option>
               <option value="nome-desc">Nome (Z–A)</option>
             </select>
+            <button type="button" class="btn-sec" id="eBaixar" disabled>Baixar produtos visiveis (JSON)</button>
             <button type="button" class="btn-sec" id="eLimpar" aria-controls="estoqueTable" disabled>Limpar filtros</button>
           </div>
         </div>
         <p id="estoqueResumo" role="status" style="margin:12px 16px;color:var(--muted);font-size:13px"></p>
+        <p id="estoqueExportStatus" role="status" style="margin:12px 16px;color:var(--muted);font-size:13px"></p>
         <div id="estoqueTable"></div>
       </div>
     </div>
@@ -839,7 +841,35 @@ function normalizarBusca(value){
   return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 }
 
+function baixarEstoque(produtos){
+  const status=document.getElementById('estoqueExportStatus');
+  let url,link;
+  try{
+    // Exportação de consulta: valores armazenados, sem campos internos ou ações.
+    const registros=produtos.map(({nome,cat,qtd,min})=>({nome,cat,qtd,min,status:st({qtd,min})}));
+    const arquivo=new Blob([JSON.stringify(registros,null,2)+'\n'],{type:'application/json;charset=utf-8'});
+    url=URL.createObjectURL(arquivo);
+    link=document.createElement('a');
+    link.href=url;
+    link.download='produtos-visiveis.json';
+    link.hidden=true;
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    status.textContent='Download dos produtos visíveis solicitado.';
+  }catch(error){
+    if(url)URL.revokeObjectURL(url);
+    status.textContent='Não foi possível baixar os produtos visíveis. Tente novamente.';
+  }finally{
+    link?.remove();
+  }
+}
+
 function renderEstoque(){
+  const baixar=document.getElementById('eBaixar');
+  baixar.disabled=true;
+  baixar.onclick=null;
+  document.getElementById('estoqueExportStatus').textContent='';
   const items=window.items;
   const search=normalizarBusca(document.getElementById('eSearch')?.value);
   const selCat=document.getElementById('eCat')?.value||'';
@@ -860,6 +890,8 @@ function renderEstoque(){
     if(ordem==='falta')return Math.max(0,b.min-b.qtd)-Math.max(0,a.min-a.qtd);
     return ordem==='asc'?a.qtd-b.qtd:b.qtd-a.qtd;
   });
+  baixar.disabled=filtered.length===0;
+  if(filtered.length)baixar.onclick=()=>baixarEstoque(filtered);
   document.getElementById('estoqueTable').innerHTML=filtered.length===0
     ?'<div class="empty-state">Nenhum produto encontrado.</div>'
     :`<table><thead><tr><th style="width:38%">Produto</th><th style="width:16%">Categoria</th><th>Qtd</th><th>Min</th><th>Status</th><th>Acoes</th></tr></thead><tbody>
