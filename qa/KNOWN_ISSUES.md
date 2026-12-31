@@ -258,3 +258,12 @@ A exportação acompanha busca, categoria, situação, mínimo e ordenação da 
 Aceitação: dois Selenium novos conferem JSON/ordem/campos literais/valores fracionários, exclusão de campos internos, vazio/limpeza, falha controlada e recuperação após snapshot, sem gravações da consulta. Os 69 casos anteriores permanecem, 71 previstos; conferir Actions/logs. Sintaxe e sonda do código real com DOM mínimo aprovadas.
 
 Limites: Chrome isolado e Firestore em memória; teste captura Blob e clique do download, sem comprovar gravação no disco do usuário, Firebase real, backend Java ou e-mail. Sem migração ou dependência nova. Branch fix/filtros-estoque-historico, PR #2 para qa/test-automation depende do PR #1 aberto; fora da main.
+
+
+## QA-EST-016 — Arredondamento invertia a movimentação (31/12/2026)
+
+Com estoque 1.001, entrada 0.001 produzia saldo 1.00; com 1.009, saída 0.001 produzia 1.01. O cadastro admite mais de duas casas, portanto o arredondamento existente podia inverter o sentido do movimento. Agora recusa antes de gravar se entrada reduzir ou saída aumentar saldo, preservando formulário/histórico. Mantém arredondamento de duas casas e a guarda anterior de saldo inalterado; não migra quantidades antigas.
+
+Aceitação: um Selenium novo cobre as duas recusas sem escritas, campos/controles preservados e recuperação com quantidade válida/uma gravação/histórico exato. Os 71 anteriores intactos, 72 previstos. Sintaxe aprovada; sonda aritmética reproduziu duas inversões e verificou duas recuperações. Conferir Actions/logs.
+
+Chrome com Firestore em memória, sem SDK/regras/concorrência reais, backend Java ou e-mail. Sem migração/dependência nova. Branch fix/filtros-estoque-historico, PR #2 depende do #1 aberto; fora da main.

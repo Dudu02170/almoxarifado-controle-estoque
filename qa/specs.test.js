@@ -1477,3 +1477,25 @@ scenario('falha ao baixar produtos limpa recursos e permite nova tentativa apos 
  assert.equal(await p.driver.executeScript('return document.querySelectorAll("a[download=\\"produtos-visiveis.json\\"]").length'),0);
  assert.deepEqual(await filterState(p),after);
 });
+
+scenario('arredondamento nao permite entrada reduzir saldo nem saida aumentar e recupera',async p=>{
+ await login(p);const initial=await filterState(p);
+ for(const [type,quantity] of [['entrada',1.001],['saida',1.009]]){
+  const items=initial.items.map(i=>i.nome==='Produto QA'?{...i,qtd:quantity}:i);
+  assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,items}),'ok');
+  const before=await filterState(p);
+  await p.click('button[onclick="openMov()"]');await p.select('#mItem','Produto QA');
+  await p.click(type==='entrada'?'#btnEntrada':'#btnSaida');await p.fill('#mQtd','0.001');
+  await p.fill('#mMotivo','Sentido QA');await p.click('button[onclick="confirmarMov()"]');
+  await p.alert(/arredondamento inverteria o sentido/);
+  assert.deepEqual(await filterState(p),before);
+  assert.equal(await (await p.element('#mQtd')).getAttribute('value'),'0.001');
+  assert.equal(await (await p.element('button[onclick="confirmarMov()"]')).isEnabled(),true);
+  await p.fill('#mQtd','1');await p.click('button[onclick="confirmarMov()"]');
+  await p.driver.wait(()=>p.driver.executeScript('return window.__qaWrites.length===arguments[0]',before.writes+1),10000);
+  const after=await filterState(p),expected=+(quantity+(type==='entrada'?1:-1)).toFixed(2);
+  assert.deepEqual(after.items,before.items.map(i=>i.nome==='Produto QA'?{...i,qtd:expected}:i));
+  assert.deepEqual(after.hist,[{tipo:type,nome:'Produto QA',cat:items.find(i=>i.nome==='Produto QA').cat,qtd:1,motivo:'Sentido QA',data:after.hist[0].data},...before.hist]);
+  assert.equal(type==='entrada'?expected>quantity:expected<quantity,true);
+ }
+});

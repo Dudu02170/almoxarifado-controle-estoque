@@ -1174,6 +1174,9 @@ window.confirmarMov=async function(){
   const saldo=item.qtd+(movTipo==='entrada'?qtd:-qtd);
   if(!Number.isFinite(saldo)){alert('O saldo resultante deve ser finito. Reduza a quantidade da movimentacao.');return;}
   const saldoArredondado=+saldo.toFixed(2);
+  if((movTipo==='entrada'&&saldoArredondado<item.qtd)||(movTipo==='saida'&&saldoArredondado>item.qtd)){
+    alert('O arredondamento inverteria o sentido da movimentacao. Informe outra quantidade.');return;
+  }
   if(saldoArredondado===item.qtd){alert('A quantidade nao altera o saldo na precisao de duas casas decimais. Informe outra quantidade.');return;}
   const nextItems=window.items.map(i=>i===item?{...i,qtd:saldoArredondado}:i);
   const nextHist=[{tipo:movTipo,nome,cat:item.cat,qtd,motivo,data:today()},...window.hist];
