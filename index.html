@@ -716,6 +716,7 @@ onAuthStateChanged(auth, async user=>{
 function renderAll(){
   populateCatFilters();
   renderDash();renderEstoque();renderHist();renderRepos();renderCad();renderPedido();
+  updateSaldoInfo();
 }
 
 function movimentoVisual(tipo){
@@ -1142,7 +1143,7 @@ window.openMov=function(){
   populateCatFilters();
   document.getElementById('mQtd').value=1;
   document.getElementById('mMotivo').value='';
-  document.getElementById('saldoInfo').textContent='';
+  updateSaldoInfo();
   setTipo('entrada');
   document.getElementById('modalOverlay').style.display='flex';
   document.getElementById('mItem').addEventListener('change',updateSaldoInfo);

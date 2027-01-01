@@ -267,3 +267,12 @@ Com estoque 1.001, entrada 0.001 produzia saldo 1.00; com 1.009, saída 0.001 pr
 Aceitação: um Selenium novo cobre as duas recusas sem escritas, campos/controles preservados e recuperação com quantidade válida/uma gravação/histórico exato. Os 71 anteriores intactos, 72 previstos. Sintaxe aprovada; sonda aritmética reproduziu duas inversões e verificou duas recuperações. Conferir Actions/logs.
 
 Chrome com Firestore em memória, sem SDK/regras/concorrência reais, backend Java ou e-mail. Sem migração/dependência nova. Branch fix/filtros-estoque-historico, PR #2 depende do #1 aberto; fora da main.
+
+
+## QA-EST-017 — Saldo desatualizado no modal de movimentação (01/01/2027)
+
+Ao receber snapshot com o modal aberto, o seletor preservava o produto, mas Saldo atual continuava mostrando a quantidade anterior. Produto removido limpava a seleção sem limpar esse saldo. Reabrir também apagava o saldo apesar de manter o produto selecionado. A apresentação agora é recomposta após renderAll e ao abrir, usando o mesmo helper de troca de produto. Não altera quantidade digitada, motivo, direção nem a revalidação/persistência da movimentação.
+
+Aceitação: dois Selenium novos verificam reabertura, snapshot de saldo fracionário, rascunho/direção preservados e saída confirmada sobre o saldo novo; remoção por snapshot limpa seleção/saldo, confirmação exige produto e escolher outro recupera a apresentação sem escrita. Fixtures recebidas têm escritas separadas das ações da aplicação. Os 72 anteriores e asserções intactos; 74 previstos. Conferir Actions/logs no PR #2.
+
+Limites: Chrome com Firestore em memória e dados fictícios; não valida SDK/regras/durabilidade/concorrência Firebase reais nem exclusão mútua. Sem backend Java, dado real, e-mail, migração ou dependência nova. Branch fix/filtros-estoque-historico para qa/test-automation, dependente do PR #1 aberto; fora da main.

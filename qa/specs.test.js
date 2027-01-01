@@ -1499,3 +1499,49 @@ scenario('arredondamento nao permite entrada reduzir saldo nem saida aumentar e 
   assert.equal(type==='entrada'?expected>quantity:expected<quantity,true);
  }
 });
+
+
+scenario('saldo do produto selecionado reaparece ao reabrir movimentacao e acompanha snapshot sem gravar',async p=>{
+ await login(p);
+ await p.click('button[onclick="openMov()"]');await p.select('#mItem','Produto QA');
+ await p.waitText('#saldoInfo','Saldo atual: 10 unidades');
+ await p.click('button[onclick="closeModal()"]');const initial=await filterState(p);
+ await p.click('button[onclick="openMov()"]');
+ assert.equal(await (await p.element('#mItem')).getAttribute('value'),'Produto QA');
+ await p.waitText('#saldoInfo','Saldo atual: 10 unidades');
+ await p.fill('#mQtd','2');await p.fill('#mMotivo','Saldo atualizado QA');await p.click('#btnSaida');
+ const items=initial.items.map(i=>i.nome==='Produto QA'?{...i,qtd:12.5}:i);
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,items}),'ok');
+ const received=await filterState(p);
+ await p.waitText('#saldoInfo','Saldo atual: 12.5 unidades');
+ assert.equal(await (await p.element('#mItem')).getAttribute('value'),'Produto QA');
+ assert.equal(await (await p.element('#mQtd')).getAttribute('value'),'2');
+ assert.equal(await (await p.element('#mMotivo')).getAttribute('value'),'Saldo atualizado QA');
+ assert.match(await (await p.element('#btnSaida')).getAttribute('class'),/on-saida/);
+ assert.deepEqual(await filterState(p),received);
+ assert.equal(received.writes,initial.writes+1,'apenas a fixture recebida grava');
+ await p.click('button[onclick="confirmarMov()"]');
+ await p.driver.wait(()=>p.driver.executeScript('return window.items.find(i=>i.nome==="Produto QA").qtd===10.5&&document.getElementById("modalOverlay").style.display==="none"'),10000);
+ const after=await filterState(p);
+ assert.deepEqual(after.items,received.items.map(i=>i.nome==='Produto QA'?{...i,qtd:10.5}:i));
+ assert.deepEqual(after.hist,[{tipo:'saida',nome:'Produto QA',cat:items.find(i=>i.nome==='Produto QA').cat,qtd:2,motivo:'Saldo atualizado QA',data:after.hist[0].data},...received.hist]);
+ assert.equal(after.writes,received.writes+1);
+});
+
+scenario('produto removido por snapshot limpa saldo antigo e permite escolher outro sem perder rascunho',async p=>{
+ await login(p);await p.click('button[onclick="openMov()"]');await p.select('#mItem','Produto QA');
+ await p.waitText('#saldoInfo','Saldo atual: 10 unidades');await p.fill('#mQtd','0.5');await p.fill('#mMotivo','Preservar rascunho QA');
+ const initial=await filterState(p),items=initial.items.filter(i=>i.nome!=='Produto QA');
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,items}),'ok');
+ const received=await filterState(p);
+ assert.equal(await (await p.element('#mItem')).getAttribute('value'),'');
+ assert.equal(await p.driver.executeScript('return document.getElementById("saldoInfo").textContent'),'');
+ assert.equal(await (await p.element('#mQtd')).getAttribute('value'),'0.5');
+ assert.equal(await (await p.element('#mMotivo')).getAttribute('value'),'Preservar rascunho QA');
+ await p.click('button[onclick="confirmarMov()"]');await p.alert(/Selecione um produto/);
+ assert.deepEqual(await filterState(p),received);
+ await p.select('#mItem','Critico QA');await p.waitText('#saldoInfo','Saldo atual: 1 unidades');
+ await p.click('button[onclick="closeModal()"]');
+ assert.deepEqual(await filterState(p),received);
+ assert.equal(received.writes,initial.writes+1,'nenhuma gravacao de consulta alem da fixture');
+});
