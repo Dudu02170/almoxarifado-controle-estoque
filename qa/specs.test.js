@@ -1545,3 +1545,22 @@ scenario('produto removido por snapshot limpa saldo antigo e permite escolher ou
  assert.deepEqual(await filterState(p),received);
  assert.equal(received.writes,initial.writes+1,'nenhuma gravacao de consulta alem da fixture');
 });
+
+scenario('saldo do modal preserva fracao menor que um decimo e reabre apos saida',async p=>{
+ await login(p);const initial=await filterState(p);
+ const items=initial.items.map(i=>i.nome==='Produto QA'?{...i,qtd:0.04}:i);
+ assert.equal(await p.driver.executeAsyncScript('const done=arguments[arguments.length-1];import("/__qa/firebase.js").then(m=>m.setDoc(null,arguments[0])).then(()=>done("ok"),e=>done(String(e)))',{...initial.saved,items}),'ok');
+ const before=await filterState(p);
+ await p.click('button[onclick="openMov()"]');await p.select('#mItem','Produto QA');
+ await p.waitText('#saldoInfo','Saldo atual: 0.04 unidades');
+ assert.deepEqual(await filterState(p),before);
+ await p.click('#btnSaida');await p.fill('#mQtd','0.03');await p.fill('#mMotivo','Fracao QA');
+ await p.click('button[onclick="confirmarMov()"]');
+ await p.driver.wait(()=>p.driver.executeScript('return window.items.find(i=>i.nome==="Produto QA").qtd===0.01&&document.getElementById("modalOverlay").style.display==="none"'),10000);
+ const after=await filterState(p);
+ assert.deepEqual(after.items,before.items.map(i=>i.nome==='Produto QA'?{...i,qtd:0.01}:i));
+ assert.equal(after.writes,before.writes+1);
+ assert.deepEqual(after.hist,[{tipo:'saida',nome:'Produto QA',cat:items.find(i=>i.nome==='Produto QA').cat,qtd:0.03,motivo:'Fracao QA',data:after.hist[0].data},...before.hist]);
+ await p.click('button[onclick="openMov()"]');await p.waitText('#saldoInfo','Saldo atual: 0.01 unidades');
+ await p.click('button[onclick="closeModal()"]');assert.deepEqual(await filterState(p),after);
+});

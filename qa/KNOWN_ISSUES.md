@@ -276,3 +276,12 @@ Ao receber snapshot com o modal aberto, o seletor preservava o produto, mas Sald
 Aceitação: dois Selenium novos verificam reabertura, snapshot de saldo fracionário, rascunho/direção preservados e saída confirmada sobre o saldo novo; remoção por snapshot limpa seleção/saldo, confirmação exige produto e escolher outro recupera a apresentação sem escrita. Fixtures recebidas têm escritas separadas das ações da aplicação. Os 72 anteriores e asserções intactos; 74 previstos. Conferir Actions/logs no PR #2.
 
 Limites: Chrome com Firestore em memória e dados fictícios; não valida SDK/regras/durabilidade/concorrência Firebase reais nem exclusão mútua. Sem backend Java, dado real, e-mail, migração ou dependência nova. Branch fix/filtros-estoque-historico para qa/test-automation, dependente do PR #1 aberto; fora da main.
+
+
+## QA-EST-018 — Saldo fracionário aparecia como zero no modal (02/01/2027)
+
+updateSaldoInfo arredondava a uma casa: saldo 0.04 era apresentado como 0. Agora o aviso usa o valor numérico completo já armazenado, sem arredondar. Mantém formatação das tabelas, precisão de gravação das movimentações e dados existentes.
+
+Aceitação: um Selenium novo recebe fixture com saldo 0.04, verifica aviso e consulta sem gravação, saída 0.03 com saldo 0.01/histórico exato e uma escrita, reabertura com valor correto. Os 74 anteriores e asserções preservados; 75 previstos. Conferir Actions/logs no PR #2.
+
+Chrome/Firestore em memória, sem SDK/regras/concorrência Firebase reais, backend Java, migração, dependência ou e-mail. Branch fix/filtros-estoque-historico para qa/test-automation, dependente do PR #1 aberto; fora da main.

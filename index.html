@@ -1152,7 +1152,7 @@ function updateSaldoInfo(){
   const nome=document.getElementById('mItem').value;
   const item=window.items.find(i=>i.nome===nome);
   const el=document.getElementById('saldoInfo');
-  if(item)el.textContent=`Saldo atual: ${+item.qtd.toFixed(1)} unidades`;
+  if(item)el.textContent=`Saldo atual: ${item.qtd} unidades`;
   else el.textContent='';
 }
 window.closeModal=function(){if(isSaving)return;document.getElementById('modalOverlay').style.display='none';};
